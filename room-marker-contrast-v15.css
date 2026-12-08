@@ -1,0 +1,93 @@
+/* Available missions replace the regular map symbol, not the optional reward. */
+:root{
+ --quest-available-face:#26132b;
+ --quest-available-ink:#fff0fb;
+ --quest-available-rim:#ff9fd2;
+ --quest-available-shadow:#361432;
+}
+:root[data-theme=zelda]{
+ --quest-available-face:#382718;
+ --quest-available-ink:#fff3c7;
+ --quest-available-rim:#f3d58b;
+ --quest-available-shadow:#382718;
+}
+:root[data-theme=vice]{
+ --quest-available-face:#23123c;
+ --quest-available-ink:#fff3fc;
+ --quest-available-rim:#ff87ce;
+ --quest-available-shadow:#321343;
+}
+.room-mission-open .available-mission-medallion{
+ position:relative;display:grid;place-items:center;width:48px;height:48px;
+}
+.room-mission-open .available-mission-medallion::before,
+.room-mission-open .available-mission-medallion::after{content:none}
+.available-mission-pin{
+ position:relative;isolation:isolate;display:grid;place-items:center;width:39px;height:39px;
+ color:var(--quest-available-ink);
+}
+.available-mission-pin::before{
+ content:"";position:absolute;inset:0;z-index:-1;
+ border:2px solid var(--quest-available-rim);border-radius:50%;
+ background:var(--quest-available-face);
+ box-shadow:0 0 0 2px var(--quest-available-shadow),0 4px 9px #100717a6;
+}
+:root[data-theme=zelda] .available-mission-pin::before{
+ inset:3px;border-radius:5px;transform:rotate(45deg);
+}
+:root[data-theme=vice] .available-mission-pin::before{
+ border-radius:10px;box-shadow:0 0 0 2px var(--quest-available-shadow),0 0 10px #ff79c895;
+}
+.available-mission-pin svg{display:block;width:18px;height:27px}
+.room-mission-focused .available-mission-pin::before{
+ box-shadow:0 0 0 2px var(--quest-available-shadow),0 0 0 5px var(--quest-available-rim);
+}
+:root .edge-mission.room-edge-alert{
+ color:var(--quest-available-ink);
+ background:var(--quest-available-face);
+ border:2px solid var(--quest-available-rim);
+ box-shadow:0 0 0 2px var(--quest-available-shadow),0 2px 8px #10162f90;
+}
+.edge-mission.room-edge-alert .edge-symbol svg{width:15px;height:22px}
+.edge-mission.room-edge-alert::after{background:var(--quest-available-rim)}
+
+/* A selected mission is fixed to the viewport; only draft previews follow a pin. */
+.fixed-mission-preview{
+ position:absolute;z-index:650;right:16px;bottom:29px;
+ max-width:calc(100% - 74px);max-height:calc(100% - 115px);
+ overflow:auto;overscroll-behavior:contain;box-shadow:0 9px 24px #100f2775;
+ border-radius:12px;pointer-events:auto;touch-action:pan-y;
+}
+.world .fixed-mission-preview .quest-preview{
+ position:relative;max-width:100%;min-width:0;box-shadow:none;
+}
+.fixed-mission-preview .quest-preview-head{padding-inline-end:34px}
+.fixed-mission-close{
+ position:absolute;right:7px;top:6px;display:grid;place-items:center;
+ width:34px;height:34px;min-height:0;padding:0;
+ border:1px solid currentColor;border-radius:7px;background:transparent;
+ color:inherit;font:700 21px/1 system-ui,sans-serif;
+}
+body.editing-quest .fixed-mission-preview{display:none}
+@media(max-width:760px){
+ .fixed-mission-preview{right:10px;bottom:27px;max-width:calc(100% - 59px)}
+ .fixed-mission-close{width:36px;height:36px}
+}
+
+/* A freshly created personal mission keeps its own glyph and optional reward. */
+:root{--personal-new-bg:#a02447;--personal-new-fg:#fff4f5;--personal-new-rim:#ffe5f0}
+:root[data-theme=zelda]{--personal-new-bg:#edc06d;--personal-new-fg:#352311;--personal-new-rim:#fff0c5}
+:root[data-theme=vice]{--personal-new-bg:#6b245a;--personal-new-fg:#fff0fa;--personal-new-rim:#ff94dd}
+.personal-mission-new{
+ position:absolute;z-index:3;left:-8px;top:-3px;
+ padding:2px 4px;border:1px solid var(--personal-new-rim);border-radius:5px;
+ background:var(--personal-new-bg);color:var(--personal-new-fg);
+ box-shadow:0 2px 4px #17112b80;font:900 9px/1 system-ui,sans-serif;
+ letter-spacing:.035em;pointer-events:none;
+}
+
+.fixed-mission-preview{animation:mission-preview-in 180ms ease-out both}
+.fixed-mission-preview.is-closing{pointer-events:none;animation:mission-preview-out 150ms ease-in both}
+@keyframes mission-preview-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mission-preview-out{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){.fixed-mission-preview,.fixed-mission-preview.is-closing{animation:none}}
