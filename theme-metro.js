@@ -1,7 +1,7 @@
 /* Mini Metro-inspired station cartography. Original symbols; no game assets. */
 (() => {
  "use strict";
- const palette={paper:"#f7f8f6",land:"#f3f5f2",park:"#e0eee2",water:"#bfdfe9",major:"#c3cdd5",road:"#e3e8ea",casing:"#bdcbd3",building:"#eaf0ee",name:"#34475a",halo:"#f7f8f6",wet:"#cce5de"};
+ const palette={paper:"#f7f8f6",land:"#f3f5f2",park:"#e0eee2",water:"#bfdfe9",major:"#c3cdd5",road:"#adbfc8",casing:"#bdcbd3",building:"#a7b8bf",name:"#34475a",halo:"#f7f8f6",wet:"#cce5de"};
  const symbols={
   coffee:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>',
   shop:'<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M8 12h8"/>',
@@ -19,7 +19,7 @@
   const k=layer["source-layer"], {id,type}=layer, p=layer.paint??={};
   if(type==="background"){p["background-color"]=palette.paper;return;}
   if(type==="fill"){
-   if(k==="building"){p["fill-color"]=palette.building;p["fill-outline-color"]=palette.building;p["fill-opacity"]=["interpolate",["linear"],["zoom"],15,0,16,.20,18,.62];}
+   if(k==="building"){p["fill-color"]=palette.building;p["fill-outline-color"]=palette.building;layer.minzoom=Math.min(layer.minzoom??13,13);p["fill-opacity"]=["interpolate",["linear"],["zoom"],13,.19,16,.22,18,.30];}
    else if(k==="landuse"){p["fill-color"]=palette.land;}
    else if(k==="water"||id==="water"){p["fill-color"]=palette.water;p["fill-outline-color"]="#a8d1df";}
    else if(k==="park"||k==="landcover"){delete p["fill-pattern"];p["fill-color"]=id.includes("wetland")?palette.wet:palette.park;}
@@ -29,7 +29,12 @@
    if(k==="poi"||k==="housenumber"||k==="aeroway"||/shield|airport/.test(id)){hide(layer);return;}
    if(layer.layout?.["text-field"]){
     p["text-color"]=palette.name;p["text-halo-color"]=palette.halo;p["text-halo-width"]=1.35;
-    if(k==="transportation_name"&&!/motorway|trunk|primary|secondary/.test(id))layer.minzoom=Math.max(layer.minzoom??0,14);
+    if(k==="transportation_name"){
+     const major=/major|motorway|trunk|primary|secondary/.test(id);
+     const foot=/path/.test(id);
+     layer.minzoom=Math.min(layer.minzoom??(major?12:14),major?12.2:foot?15:13.6);
+     p["text-opacity"]=major?1:foot?.66:.83;
+    }
    }
   }
   if(type==="line"&&k==="waterway")p["line-color"]="#a8d1df";
@@ -41,8 +46,9 @@
     const casing=/_casing$/.test(id);
     const major=/motorway|trunk|primary|secondary/.test(id);
     p["line-color"]=casing?palette.casing:major?palette.major:palette.road;
-    p["line-opacity"]=major?1:.76;
-    if(!major&&!casing)layer.minzoom=Math.max(layer.minzoom??0,12);
+    const foot=/path|pedestrian|track/.test(id);
+    p["line-opacity"]=major?1:casing?.16:foot?.25:.52;
+    if(!major)layer.minzoom=Math.min(layer.minzoom??(foot?14:12),foot?14:12.1);
    }
   }
  }
