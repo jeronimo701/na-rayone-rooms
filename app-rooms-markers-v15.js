@@ -313,6 +313,11 @@ const MAP_PALETTES={
  vice:{paper:"#242044",land:"#302954",park:"#385258",water:"#21437a",major:"#f18bb3",road:"#a3a4d4",casing:"#49406a",building:"#494270",name:"#f3dfff",halo:"#211b40"},
  vi:{paper:"#c6cbd8",land:"#bfc6d5",park:"#80aa7b",water:"#2d9abd",major:"#fff0cb",road:"#e7eaf2",casing:"#9ea8bd",building:"#aeb8c9",name:"#f7f9ff",halo:"#242c49"}
 };
+// Liberty uses an independent extrusion layer from z14; flat fills keep their
+// existing palette, while these close-up tints preserve directional shading.
+const MAP_CLOSE_BUILDINGS={
+ zelda:"#aa8b64",vice:"#575181",vi:"#8797b0",courier:"#7f9a92",metro:"#9dabb4",terminal:"#355b40"
+};
 let vector=null,raster=null,styleRevision=0,styleRaw=null,startTimer=0;
 function colourStyle(raw,t){
  const spec=structuredClone(raw),p=EXTRA[t]?.palette||MAP_PALETTES[t]||MAP_PALETTES.vi;
@@ -357,6 +362,20 @@ function colourStyle(raw,t){
    if(["place","water_name","poi"].includes(k))l.layout["text-field"]=["coalesce",["get","name:ru"],["get","name"],["get","name:en"],""];
   }
   EXTRA[t]?.modifyLayer?.(l);
+  if(k==="building"){
+   if(l.type==="fill-extrusion"){
+    paint["fill-extrusion-color"]=MAP_CLOSE_BUILDINGS[t]||p.building;
+    paint["fill-extrusion-vertical-gradient"]=true;
+    if(t==="metro"){
+     // Keep the schematic calm but let the real close-up buildings read in 3D.
+     l.layout={...l.layout,visibility:"visible"};
+     paint["fill-extrusion-opacity"]=.59;
+    }
+   } else if(t==="metro"&&l.type==="fill"&&l.maxzoom!=null&&l.maxzoom<=14){
+    // Retain faint footprints under and beside 3D geometry, including hide_3d features.
+    delete l.maxzoom;
+   }
+  }
  }
  return spec;
 }
@@ -438,13 +457,11 @@ function drawItinerary(){
  itinerary.clearLayers();routeIndex.clear();
  const room=document.body.classList.contains("room-active");
  const points=(room?roomEdgeTasks.filter(t=>t.status!=="done"):rows.filter(t=>!done.has(t.id))).filter(t=>validPoint(t.point)).slice(0,30);
- const note=$("nr-theme-note"),toggle=$("nr-itinerary-toggle"),info=$("nr-itinerary-info");
+ const note=$("nr-theme-note"),toggle=$("nr-itinerary-toggle");
  const allowed=routeTheme(), enabled=allowed&&itineraryPrefs[theme]&&points.length>=2;
  note.hidden=!allowed;
- toggle.disabled=points.length<2;toggle.setAttribute("aria-pressed",String(Boolean(enabled)));
+ toggle.setAttribute("aria-disabled",String(points.length<2));toggle.setAttribute("aria-pressed",String(Boolean(enabled)));
  toggle.textContent=enabled?"Скрыть порядок дел":"Показать порядок дел";
- info.hidden=!allowed;
- info.textContent=points.length<2?"Нужно хотя бы две точки":enabled?"Порядок доски · не навигация":"Линия показывает порядок на доске";
  if(!enabled)return;
  const path=points.map((r,i)=>{routeIndex.set(r.id,i+1);return r.point;});
  const metro=theme==="metro",colors=metro?["#1b75aa","#985525","#546dad"]:["#e49654"];
@@ -453,8 +470,10 @@ function drawItinerary(){
   L.polyline([path[i-1],path[i]],{interactive:false,weight:metro?4.5:2.5,color:colors[(i-1)%colors.length],opacity:.97,dashArray:metro?null:"7 6",className:"nr-itinerary"}).addTo(itinerary);
  }
 }
-$("nr-itinerary-toggle")?.addEventListener("click",()=>{
- if(!routeTheme())return;
+$("nr-itinerary-info")?.remove();
+$("nr-itinerary-toggle")?.removeAttribute("aria-describedby");
+$("nr-itinerary-toggle")?.addEventListener("click",event=>{
+ if(!routeTheme()||event.currentTarget.getAttribute("aria-disabled")==="true")return;
  itineraryPrefs[theme]=!itineraryPrefs[theme];write(KEY+":itinerary:"+theme,itineraryPrefs[theme]);
  if(document.body.classList.contains("room-active"))window.dispatchEvent(new Event("room-theme-change"));else drawMap();
 });

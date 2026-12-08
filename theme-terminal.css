@@ -124,3 +124,7 @@
  :root[data-theme=terminal] .map-medallion .pin::after,
  :root[data-theme=terminal] .available-mission-pin::after{animation:none}
 }
+
+/* The scrollable preview wrapper must not round off the terminal card's frame. */
+:root[data-theme=terminal] .world .fixed-mission-preview{border-radius:2px}
+:root[data-theme=terminal] .world .fixed-mission-preview>.quest-preview{border-radius:inherit}

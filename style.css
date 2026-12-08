@@ -457,13 +457,16 @@ dialog{color:var(--ink);background:#1e1b2b;width:min(480px,calc(100% - 28px));ma
 :root:is([data-theme=courier],[data-theme=metro],[data-theme=terminal]) .nr-glyph-legacy{display:none}
 #theme-picker{max-height:min(86dvh,820px);overflow:auto;overscroll-behavior:contain}
 @media(max-width:480px){#theme-picker .theme-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px}#theme-picker .swatch{height:45px}}
-.nr-theme-note[hidden]{display:none}
-.nr-theme-note{position:absolute;z-index:650;top:15px;right:12px;display:grid;gap:2px;justify-items:end;pointer-events:none;color:var(--ink,#fff);font:600 .75rem system-ui,sans-serif}
-.nr-theme-note button,.nr-theme-note span{background:var(--panel,#282239);padding:4px 8px;border:1px solid var(--edge,#756782);border-radius:8px;color:inherit}
-.nr-theme-note button{pointer-events:auto;min-height:40px}
-.nr-theme-note button[aria-pressed=true]{border:2px solid var(--accent,var(--pink,#fca9da))}
-.nr-theme-note span{opacity:.9}
-.nr-theme-note span[hidden]{display:none}
+.nr-theme-note[hidden],#nr-itinerary-info{display:none!important}
+.nr-theme-note{position:absolute;z-index:650;top:15px;right:12px;pointer-events:none}
+#nr-itinerary-toggle{pointer-events:auto;min-height:44px;padding:7px 12px;
+ background:var(--panel,#282239);color:var(--ink,#fff);border:1px solid var(--edge,#756782);
+ font:750 .82rem/1.15 system-ui,sans-serif}
+#nr-itinerary-toggle[aria-pressed=true]{border-color:var(--accent,var(--pink,#fca9da))}
+#nr-itinerary-toggle[aria-disabled=true]{opacity:.64;cursor:default}
+body[data-hud-edit] #nr-itinerary-toggle{opacity:1;cursor:grab}
+:root[data-theme=courier] #nr-itinerary-toggle{border-radius:8px;font-family:ui-monospace,monospace}
+:root[data-theme=metro] #nr-itinerary-toggle{border-radius:24px}
 .nr-stop-number{pointer-events:none;position:absolute;z-index:2;left:-9px;top:-8px;display:grid;place-items:center;min-width:24px;height:20px;padding:0 2px;box-sizing:border-box;font:750 11px/1 ui-monospace,monospace;color:#12242b;background:#ffb56f;border:1px solid #fff3;border-radius:4px;box-shadow:0 1px 5px #0007}
 :root[data-theme=metro] .nr-stop-number{background:#f8fafc;color:#163f59;border:1px solid #1e5277;border-radius:12px}
 .nr-itinerary{pointer-events:none}
@@ -502,3 +505,7 @@ body.android-shell .nr-theme-note{top:12px}
 @media(prefers-reduced-motion:reduce){
   :root[data-theme=zelda] body.android-shell #map .map-medallion :is(.pin,.available-mission-pin)::after{content:none;animation:none}
 }
+
+/* Match the scrollable viewport wrapper to the parchment card's near-square frame. */
+:root[data-theme=zelda] .world .fixed-mission-preview{border-radius:5px}
+:root[data-theme=zelda] .world .fixed-mission-preview>.quest-preview{border-radius:inherit}
