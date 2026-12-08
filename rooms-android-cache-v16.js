@@ -1,3 +1,4 @@
+import {createRoomRetention} from './room-retention.js?v=20';
 import {displayInvite,invitationUrl} from './invite-link.js?v=8';
 import {firebaseConfig} from './firebase-config.js?v=2';
 import {createBoardCache} from './rooms-board-cache-v15.js?v=15';
@@ -113,7 +114,7 @@ function inviteFrom(raw){
 const mapStart=[55.695017,37.662776],tabTips={
  board:'Свободные поручения комнаты. Нажми «Принять», и миссия появится в «Моих задачах».',
  mine:'Твои входящие и поручения, которые ты назначил другим. «Готово» отмечает выполнение.',
- done:'Завершённые поручения. Здесь можно посмотреть, что уже сделали.'
+ done:'Новые выполненные миссии хранятся 3 дня, затем удаляются при открытой комнате. Старые записи остаются.'
 };
 const goodPoint=v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)&&Math.abs(v[0])<=85&&Math.abs(v[1])<=180;
 const data=(snap)=>snap.docs.map(x=>({id:x.id,...x.data()}));
@@ -143,6 +144,7 @@ async function start() {
  const roomDoc=r=>F.doc(rooms,r);
  const members=r=>F.collection(roomDoc(r),'members');
  const tasks=r=>F.collection(roomDoc(r),'tasks');
+ const retention=createRoomRetention(F,db,tasks);
  const invites=r=>F.collection(roomDoc(r),'invites');
  const now=F.serverTimestamp;
  const quota=(r,u)=>F.doc(roomDoc(r),'missionQuotas',u);
@@ -392,6 +394,7 @@ async function start() {
   sendNativeV3({type:'session',nonce,uid:u.uid,refreshToken:u.refreshToken});
  });
  function session(user){
+  retention.setRoom('',null);
   const previousUid=current?.uid;
   generation++;unRefs();unMembers();streams.forEach(x=>x.stop?.());streams.clear();
   activeRooms.clear();selected='';requestedRoom=/^[a-zA-Z0-9]{20}$/.test(directRoom??'')?directRoom:'';roster=[];current=user?.emailVerified?user:null;
@@ -506,6 +509,7 @@ async function start() {
    setInlineRoom(!!id);
    if(id)manageRooms(false);
   }else manageRooms(!id);
+  retention.setRoom(id,current?.uid);
   if(!id)return;
   rememberBoard(current.uid,id);
   utab='board';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===utab)));
@@ -538,6 +542,13 @@ async function start() {
    if(deviceCache&&state.cached&&s.metadata.fromCache){state.online=false;if(room.id===selected)renderConnection(state);return;}
    const rows=data(s),changed=JSON.stringify(state.rows)!==JSON.stringify(rows);
    state.rows=rows;state.online=!s.metadata.fromCache;state.pending=s.metadata.hasPendingWrites;state.cached=false;
+   if(state.online&&room.id===selected){
+    for(const change of s.docChanges()){
+     if(change.type==='removed'||change.doc.metadata.hasPendingWrites)continue;
+     const task=change.doc.data();
+     if(task.status==='done')retention.observe(task.completedAt);
+    }
+   }
    if(state.online){
     if(state.loaded){
      const incoming=s.docChanges().filter(c=>c.type==='added'&&!c.doc.metadata.hasPendingWrites)
@@ -622,7 +633,7 @@ async function start() {
    const ref=F.doc(tasks(r),id),t=(await tx.get(ref)).data();
    if(!t||t.status!==(done?'assigned':'open'))throw publicError(done?'Поручение уже изменили.':'Эту миссию уже взяли или удалили.');
    if(done)await releaseSlot(tx,r,t,id);
-   tx.update(ref,done?{status:'done'}:{status:'assigned',assignee:uid});
+   tx.update(ref,done?{status:'done',completedAt:now()}:{status:'assigned',assignee:uid});
   });
  }
  function changeTask(r,id,done){

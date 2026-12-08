@@ -14,6 +14,11 @@ service cloud.firestore {
   function policy(r){return /databases/$(database)/documents/rooms/$(r)/settings/missions;}
   function quota(r,u){return /databases/$(database)/documents/rooms/$(r)/missionQuotas/$(u);}
   function taskPath(r,t){return /databases/$(database)/documents/rooms/$(r)/tasks/$(t);}
+  function sweepPath(r,u){return /databases/$(database)/documents/rooms/$(r)/retentionSweeps/$(u);}
+  function expiredCompletion(d){
+   return d.status=='done' && d.get('completedAt',null) is timestamp
+    && request.time >= d.completedAt + duration.value(3,'d');
+  }
   function quotaCount(r,u){return exists(quota(r,u)) ? get(quota(r,u)).data.count : 0;}
   function limit(r){return exists(policy(r)) ? get(policy(r)).data.limit : 5;}
   function moveCount(r,u,t,delta){
@@ -106,14 +111,28 @@ service cloud.firestore {
     }
     allow create,update: if member(r) && validMove();
    }
+   // An automatic delete must atomically write this members-only proof.
+   // Its own rule enforces the server clock even when the caller is the author
+   // (authors retain their existing ability to delete a mission manually).
+   match /retentionSweeps/{u} {
+    function validSweep(){
+     let d=request.resource.data;
+     return fields(d,['task','at']) && d.at==request.time && d.task is string && d.task.matches('^[A-Za-z0-9]{20}$')
+      && expiredCompletion(get(taskPath(r,d.task)).data)
+      && !existsAfter(taskPath(r,d.task));
+    }
+    allow create,update: if member(r) && me()==u && validSweep();
+    allow delete: if person() && me()==u;
+   }
    match /tasks/{t} {
     function pointOK(p){return p is list && p.size()==2 &&
      p[0] is number && p[1] is number &&
      p[0]>=-85 && p[0]<=85 && p[1]>=-180 && p[1]<=180;}
     function taskFields(d){
      return d.keys().hasAll(['title','note','author','assignee','status','createdAt'])
-      && d.keys().hasOnly(['title','note','author','assignee','status','createdAt','point','kind','reward','deadline','place','tracked'])
+      && d.keys().hasOnly(['title','note','author','assignee','status','createdAt','point','kind','reward','deadline','place','tracked','completedAt'])
       && (!('tracked' in d) || d.tracked==true)
+      && (!('completedAt' in d) || (d.status=='done' && d.completedAt is timestamp))
       && (!d.keys().hasAny(['point']) || pointOK(d.point))
       && (!('kind' in d) || d.kind in ['coffee','shop','pickup','other','gift','food','home','date'])
       && (!('reward' in d) || (d.reward is int && d.reward>=0 && d.reward<=3))
@@ -124,7 +143,10 @@ service cloud.firestore {
      && request.resource.data.assignee==me() && request.resource.data.status=='assigned'
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignee','status']);}
     function canComplete(){return resource.data.assignee==me() && resource.data.status=='assigned'
-     && request.resource.data.status=='done' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+     && request.resource.data.status=='done'
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','completedAt'])
+     && !('completedAt' in resource.data)
+     && (!('completedAt' in request.resource.data) || request.resource.data.completedAt==request.time)
      && (!resource.data.get('tracked',false) || moveCount(r,resource.data.author,t,-1));}
     allow read: if member(r);
     allow create: if member(r)
@@ -143,8 +165,14 @@ service cloud.firestore {
       && str(d.title,90) && d.note is string && d.note.size()<=600;
     }
     allow update: if member(r) && (canTake() || canComplete() || canEditDetails());
-    allow delete: if member(r) && resource.data.author==me()
-     && (!resource.data.get('tracked',false) || resource.data.status=='done' || moveCount(r,me(),t,-1));
+    function swept(){
+     let proof=getAfter(sweepPath(r,me())).data;
+     return expiredCompletion(resource.data) && proof.task==t && proof.at==request.time;
+    }
+    allow delete: if member(r) && (
+     (resource.data.author==me()
+      && (!resource.data.get('tracked',false) || resource.data.status=='done' || moveCount(r,me(),t,-1)))
+     || swept());
    }
   }
  }

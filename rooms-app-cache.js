@@ -1,10 +1,10 @@
 // Cache static, public files only. Auth, Firestore, tiles and requests with
 // credentials are not stored in this service worker.
-const PREFIX='nr-android-shell-', CACHE=PREFIX+'v19', ROOT=new URL('./',self.location.href);
+const PREFIX='nr-android-shell-', CACHE=PREFIX+'v20', ROOT=new URL('./',self.location.href);
 const ENTRY=new URL('rooms.html',ROOT).href;
 const local=['rooms.html','leaflet.css','leaflet.js','style.css?v=17','classic-osm-style.js?v=18','app-rooms-markers-v15.js?v=18',
  'room-menu.css?v=3','room-map-actions.css?v=10','room-selection.css?v=11','room-marker-contrast-v15.css?v=15','invite-link.js?v=8','firebase-config.js?v=2',
- 'rooms-android-cache-v16.js?v=19','rooms-board-cache-v15.js?v=15'].map(x=>new URL(x,ROOT).href);
+ 'rooms-android-cache-v16.js?v=20','rooms-board-cache-v15.js?v=15','room-retention.js?v=20'].map(x=>new URL(x,ROOT).href);
 const firebase=['app','auth','firestore'].map(x=>'https://www.gstatic.com/firebasejs/11.10.0/firebase-'+x+'.js');
 const core=[...local,...firebase];
 const optional=new Map([
@@ -28,7 +28,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  // Don't install an older GitHub Pages entry still held by a CDN edge.
  const entry=await cache.match(ENTRY);
  const html=await entry?.text();
- if(!html?.includes('classic-osm-style.js?v=18')||!html.includes('rooms-android-cache-v16.js?v=19')){
+ if(!html?.includes('classic-osm-style.js?v=18')||!html.includes('rooms-android-cache-v16.js?v=20')){
   await caches.delete(CACHE);throw Error('Android shell version mismatch');
  }
  // Optional MapLibre files mustn't delay the board indefinitely.
