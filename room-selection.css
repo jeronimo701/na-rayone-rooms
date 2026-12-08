@@ -1,0 +1,18 @@
+.room-quick-menu>summary{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;
+ max-width:min(17rem,52vw);line-height:1.13
+}
+.room-quick-menu>summary::after{content:'▾'}
+.room-selection-copy{display:grid;min-width:0;gap:3px}
+#room-selection-name{
+ display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ font-size:.72rem;font-weight:600;color:var(--muted,var(--text,#fff));line-height:1.2;
+}
+#room-selection-name[hidden]{display:none}
+
+/* Explicit override: reuse the personal board's same viewport edge markers. */
+body.room-active #edge-missions{display:block!important}
+.room-edge-alert{--edge-tone:#ffc665!important;font:950 22px/1 system-ui,sans-serif}
+.room-edge-alert .edge-symbol{font:inherit}
+:root[data-theme=zelda] .room-edge-alert{--edge-tone:#efbf6c!important}
+:root[data-theme=vice] .room-edge-alert{--edge-tone:#ff85c5!important}
