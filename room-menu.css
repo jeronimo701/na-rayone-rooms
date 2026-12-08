@@ -7,6 +7,14 @@
 .room-quick-panel a,.room-quick-panel button{display:block;padding:.5rem .65rem;min-height:36px;font-size:.85rem;text-align:left;text-decoration:none;overflow-wrap:anywhere}
 .room-quick-panel #room-quick-items{display:grid;gap:5px;max-height:44vh;overflow:auto}
 .room-quick-panel #room-quick-items a{border:1px solid var(--edge,#69576c);border-radius:6px}
-@media(max-width:650px){header:not(.bar) .room-quick-panel{left:0;right:auto}}
+@media(max-width:900px){
+  header:has(.room-quick-menu){position:relative;z-index:801}
+  header .room-quick-menu{position:static}
+  header .room-quick-panel{
+    inset:calc(100% + 6px) max(12px,env(safe-area-inset-right)) auto max(12px,env(safe-area-inset-left));
+    width:auto;max-width:360px;box-sizing:border-box;
+    max-height:62vh;max-height:62dvh;overflow-y:auto;overscroll-behavior:contain
+  }
+}
 .room-quick-panel [hidden]{display:none!important}
 .admin-map-link{display:inline-block;padding:.57rem .68rem;border:1px solid var(--edge,#69576c);border-radius:8px;color:var(--accent,#ffd8ed);text-decoration:none;font-weight:700;font-size:.87rem}
