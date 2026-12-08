@@ -6,6 +6,18 @@ const $=id=>document.getElementById(id);
 const inline=!!$('room-dialog');
 const dialog=$('room-dialog');
 const legacyEntry=document.body.hasAttribute('data-room-entry');
+const guestKey='rooms.local-mode';
+const guestSelected=()=>{try{return localStorage.getItem(guestKey)==='1';}catch{return false;}};
+const guestButton=$('room-guest');
+if(dialog&&guestButton){
+ guestButton.onclick=()=>{
+  if(dialog.dataset.step!=='app'){
+   try{localStorage.setItem(guestKey,'1');}catch{}
+  }
+  dialog.close();
+ };
+ dialog.addEventListener('cancel',e=>{if(dialog.dataset.step!=='app')e.preventDefault();});
+}
 const message=t=>{$('message').textContent=t;if(inline)$('room-notice').textContent=t;};
 const button=(label,fn)=>{
  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;
@@ -64,17 +76,17 @@ $('sound').onclick=()=>run(null,async()=>{
 });
 const invitePattern=/^([a-zA-Z0-9]{20})\.([a-f0-9]{48})$/;
 const tokenInput=$('join').elements.code;
+const sharedEntry=location.hash.startsWith('#missions=');
 const inviteHash=new URLSearchParams(location.hash.slice(1)).get('join');
 const inviteKey='rooms.pending-invite';
 let inviteFragment=inviteHash;
 try{
  if(inviteFragment&&invitePattern.test(inviteFragment))sessionStorage.setItem(inviteKey,inviteFragment);
- else inviteFragment=sessionStorage.getItem(inviteKey);
+ else if(!sharedEntry)inviteFragment=sessionStorage.getItem(inviteKey);
 }catch{}
 function clearInvite(){try{sessionStorage.removeItem(inviteKey);}catch{}}
 const directRoom=new URLSearchParams(location.search).get('room');
 const startsManage=location.hash==='#manage'||!!(inviteFragment&&invitePattern.test(inviteFragment));
-const sharedEntry=location.hash.startsWith('#missions=');
 const lastBoardKey=uid=>'active-room:'+uid;
 const roomId=v=>typeof v==='string'&&/^[a-zA-Z0-9]{20}$/.test(v);
 function readBoard(uid){try{return localStorage.getItem(lastBoardKey(uid))??'';}catch{return '';}}
@@ -113,11 +125,11 @@ else{
  const begin=async()=>{
   if(starting)return;starting=true;
   $('room-quick-status').textContent='Загружаю комнаты…';
-  try{await start()}catch{starting=false;$('room-quick-status').textContent='Комнаты не загрузились. Открой меню ещё раз.';message('Не удалось подключиться к комнатам.');}
+  try{await start()}catch{starting=false;$('room-quick-status').textContent='Комнаты не загрузились. Открой меню ещё раз.';message('Не удалось подключиться к комнатам.');if(!sharedEntry&&!guestSelected()&&!dialog.open)dialog.showModal();}
  };
  $('room-quick-menu').addEventListener('toggle',()=>{if($('room-quick-menu').open)begin()});
  $('room-toggle').onclick=()=>{if(!dialog.open)dialog.showModal();$('room-quick-menu').open=false;begin();};
- if(startsManage||roomId(directRoom)||legacyEntry||(!sharedEntry&&hasRememberedRoom()))begin();
+ if(startsManage||roomId(directRoom)||(!sharedEntry&&(legacyEntry||!guestSelected()||hasRememberedRoom())))begin();
 }
 async function start() {
  if(inline&&startsManage&&!dialog.open)dialog.showModal();
@@ -345,6 +357,11 @@ async function start() {
 
  const loginState=(step)=>{
   $('login').hidden=step!=='login';$('verify').hidden=step!=='verify';$('app').hidden=step!=='app';$('logout').hidden=step==='login';
+  if(dialog&&guestButton){
+   dialog.dataset.step=step;
+   guestButton.textContent=step==='app'?'Вернуться на карту':'Продолжить без регистрации';
+   $('room-guest-help').hidden=step==='app';
+  }
  };
  const credentials=()=>$('auth').elements;
  $('auth').onsubmit=e=>run(e,async()=>{
@@ -381,7 +398,7 @@ async function start() {
   $('rooms').replaceChildren();$('room').hidden=true;$('admin-link').hidden=true;
   if(inline){
    resetTask();setInlineRoom(false);drawRooms();
-   if((user&&!current)||(!current&&legacyEntry))manageRooms(true);
+   if(!sharedEntry&&!current&&!guestSelected())manageRooms(true);
   }else{$('room-quick-menu').hidden=!current;resetTask();manageRooms(true);}
   if(!current||previousUid&&previousUid!==current.uid)sendNativeV3('logout');
   if(!current){deviceCache?.clear();loginState(user?'verify':'login');return;}
