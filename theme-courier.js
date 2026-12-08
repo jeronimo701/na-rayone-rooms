@@ -11,7 +11,9 @@
     home:'M3 11l9-7 9 7m-3-1v10H6V10m3 10v-6h6v6m-2-3h.01',
     date:'M3 7h18v5a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V7Zm9 1v2m0 2v2m0 2v2',
   };
-  const glyph = kind => '<svg class="themed-glyph courier-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="' + (Object.hasOwn(strokes,kind)?strokes[kind]:strokes.other) + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="round"/></svg>';
+  // The strokes do not all occupy the same vertical band on a 24 px canvas.
+  const optical = {coffee:[.5,0],shop:[0,.5],pickup:[0,-.5],gift:[0,.6],food:[0,1],date:[0,-1]};
+  const glyph = kind => '<svg class="themed-glyph courier-glyph" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="' + (Object.hasOwn(strokes,kind)?strokes[kind]:strokes.other) + '" transform="translate(' + (optical[kind]||[0,0]).join(' ') + ')" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="round"/></svg>';
   const heart = '<svg class="heart-art courier-heart" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 20 4 12V6h6l2 2 2-2h6v6z"/><path d="M8 12h2l1-2 2 4 1-2h2" fill="none" stroke="#38271e" stroke-width="1.3"/></svg>';
   const palette = {paper:'#c3cfca',land:'#bac9c4',park:'#9bb7a9',water:'#759da9',major:'#fff5da',road:'#e4e9e2',casing:'#91aaa4',building:'#a0b7b0',name:'#183d43',halo:'#e6efeb',wet:'#88a9a0'};
   function modifyLayer(layer) {

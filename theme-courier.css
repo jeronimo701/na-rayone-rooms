@@ -95,16 +95,11 @@
 :root[data-theme=courier] .room-mission-focused .available-mission-pin::before{
   box-shadow:inset 0 0 0 2px #bf663e,0 0 0 2px var(--quest-available-shadow),0 4px 9px #29494bae;
 }
-/* Animate only the artwork, never Leaflet’s translated marker or its tap area. */
-:root[data-theme=courier] :is(.map-medallion .pin:not(.drafting),.available-mission-pin)>svg{
-  animation:courier-dispatch 2.8s ease-in-out infinite;
+/* Keep the map glyph centered and still; the marker and reward stay unchanged. */
+:root[data-theme=courier] .map-medallion .pin > .themed-glyph{
+  display:block;width:22px;height:22px;margin:0;
 }
-:root[data-theme=courier] .available-mission-pin>svg{animation-duration:2.1s}
-@keyframes courier-dispatch{
-  0%,56%,100%{translate:0 0}
-  18%{translate:0 -4px}
-  34%{translate:0 1px}
-}
+:root[data-theme=courier] .map-medallion .pin .courier-glyph{width:24px;height:24px}
 :root[data-theme=courier] .edge-mission{
   border-radius:3px 3px 3px 10px!important;
   background:#2b464b;color:#ffcb9d;border-color:#ffe8ce;
@@ -140,8 +135,7 @@
   :root[data-theme=courier] .quest-preview strong{font-size:.87rem}
 }
 @media(prefers-reduced-motion:reduce){
-  :root[data-theme=courier] .nr-itinerary,:root[data-theme=courier] .mission-orbit,
-  :root[data-theme=courier] :is(.map-medallion .pin:not(.drafting),.available-mission-pin)>svg{animation:none}
+  :root[data-theme=courier] .nr-itinerary,:root[data-theme=courier] .mission-orbit{animation:none}
 }
 :root[data-theme=courier] .available-mission-pin::before{
   inset:1px;border-radius:4px 4px 4px 12px;

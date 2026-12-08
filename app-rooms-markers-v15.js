@@ -192,7 +192,6 @@ function setTheme(t,remember){
  if(!Object.hasOwn(THEMES,t))return;
  theme=t;
  document.documentElement.dataset.theme=t;
- $("theme-button").textContent="◈ "+THEMES[t][0];
  document.querySelector(".map-hud b").textContent=THEMES[t][1];
  document.querySelectorAll("[data-style]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.style===t)));
  if(remember&&map){styleMap(t);drawMap();}
