@@ -68,6 +68,14 @@ service cloud.firestore {
     allow delete: if owner(r) || admin();
    }
    match /tasks/{t} {
+    function pointOK(p){return p is list && p.size()==2 &&
+     p[0] is number && p[1] is number &&
+     p[0]>=-85 && p[0]<=85 && p[1]>=-180 && p[1]<=180;}
+    function taskFields(d){
+     return d.keys().hasAll(['title','note','author','assignee','status','createdAt'])
+      && d.keys().hasOnly(['title','note','author','assignee','status','createdAt','point'])
+      && (!d.keys().hasAny(['point']) || pointOK(d.point));
+    }
     function canTake(){return resource.data.assignee=='' && resource.data.status=='open'
      && request.resource.data.assignee==me() && request.resource.data.status=='assigned'
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignee','status']);}
@@ -75,7 +83,7 @@ service cloud.firestore {
      && request.resource.data.status=='done' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);}
     allow read: if member(r);
     allow create: if member(r)
-     && fields(request.resource.data,['title','note','author','assignee','status','createdAt'])
+     && taskFields(request.resource.data)
      && str(request.resource.data.title,90) && request.resource.data.note is string && request.resource.data.note.size()<=600
      && request.resource.data.author==me() && request.resource.data.createdAt==request.time
      && ((request.resource.data.assignee=='' && request.resource.data.status=='open') ||

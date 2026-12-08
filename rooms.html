@@ -1,16 +1,36 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<title>На районе · Комнаты</title><link rel="stylesheet" href="./rooms.css">
-<header><a href="./">◈ На районе</a><span>ЗАКРЫТЫЕ КОМНАТЫ</span><a href="./admin.html" id="admin-link" hidden>Админка</a><button id="logout" hidden>Выйти</button></header>
+<title>На районе · Комнаты</title><link rel="stylesheet" href="./leaflet.css"><link rel="stylesheet" href="./rooms.css?v=4"><script defer src="./leaflet.js"></script>
+<header><a href="./">◈ На районе</a><span>ЗАКРЫТЫЕ КОМНАТЫ</span><button id="room-toggle" type="button" aria-controls="room-settings" aria-expanded="true" hidden>Мои комнаты</button><a href="./admin.html" id="admin-link" hidden>Админка</a><button id="logout" hidden>Выйти</button></header>
 <main><p id="message" role="status"></p>
 <section id="login" hidden><h1>Войти в комнаты</h1><p>Одна учётная запись на компьютере и телефоне. GitHub не нужен.</p>
 <form id="auth"><label>Почта<input name="email" type="email" autocomplete="email" required></label><label>Пароль<input name="pass" type="password" autocomplete="current-password" required minlength="6"></label>
 <div class="row"><button value="login">Войти</button><button value="register">Создать аккаунт</button><button id="reset" type="button">Сбросить пароль</button></div></form></section>
 <section id="verify" hidden><h1>Подтверди почту</h1><p>Открой ссылку из письма и нажми «Проверить». Так другой человек не сможет зарегистрироваться под твоей почтой.</p><div class="row"><button id="resend">Прислать письмо</button><button id="check">Проверить</button></div></section>
-<div id="app" hidden><aside><h1>Мои комнаты</h1><div id="rooms" class="row"></div>
-<details><summary>Создать комнату</summary><form id="create"><label>Название<input name="room" required maxlength="60" placeholder="Например, Семья"></label><label>Твой ник<input name="nick" required maxlength="30"></label><button>Создать</button></form></details>
-<details id="join-panel"><summary>Войти по приглашению</summary><form id="join"><label>Ссылка или код<input name="code" required maxlength="300" autocomplete="off"></label><label>Твой ник<input name="nick" required maxlength="30"></label><button>Вступить</button></form></details>
-<button id="sound" type="button">Включить звук</button></aside>
-<section id="room" hidden><div class="row"><h2 id="room-name"></h2><button id="invite" type="button" hidden>Копировать приглашение</button><button id="revoke" type="button" hidden>Отозвать приглашения</button></div>
-<p id="connection"></p><form id="task"><label>Поручение<input name="title" required maxlength="90"></label><label>Что сделать<textarea name="note" maxlength="600"></textarea></label><label>Кому<select name="assignee"></select></label><button>Создать поручение</button></form>
+<div id="app" hidden><aside id="room-settings"><h1>Мои комнаты</h1><p class="ui-hint">Выбери, с кем сейчас делишь поручения. У каждой комнаты своя карта и доска.</p><div id="rooms" class="row"></div>
+<details><summary>Создать комнату</summary><p class="ui-hint">Отдельное пространство, например для семьи или коллег. Новая комната видна только тебе, пока не пригласишь людей.</p><form id="create"><label>Название<input name="room" required maxlength="60" placeholder="Например, Семья"></label><label>Твой ник<input name="nick" required maxlength="30"></label><button>Создать</button></form></details>
+<details id="join-panel"><summary>Войти по приглашению</summary><p class="ui-hint">Вставь ссылку от владельца. Ник увидят только участники этой комнаты.</p><form id="join"><label>Ссылка или код<input name="code" required maxlength="300" autocomplete="off"></label><label>Твой ник<input name="nick" required maxlength="30"></label><button>Вступить</button></form></details>
+<button id="sound" type="button">Включить звук</button><p class="ui-hint">Сигнал для новых поручений, пока экран комнат открыт.</p></aside>
+<div id="room" hidden>
+<div class="room-map-shell">
+ <div id="room-map" aria-label="Карта поручений комнаты"></div>
+ <div class="room-map-header">
+   <div class="room-chip"><span>ТЕКУЩАЯ КОМНАТА</span><h2 id="room-name"></h2></div>
+   <button id="new-task" type="button" aria-controls="task" aria-expanded="false">+ Поручение</button>
+ </div>
+ <p id="map-tip" class="map-tip">Нажми на карту, чтобы создать поручение с точкой. По значку можно открыть задачу.</p>
+</div>
+<section class="room-board">
+<div class="row"><p id="connection"></p><button id="invite" type="button" hidden>Копировать приглашение</button><button id="revoke" type="button" hidden>Отозвать приглашения</button></div>
+<p id="invite-hint" class="ui-hint" hidden>Приглашение действует 7 дней. Отзыв закрывает старые ссылки, но не исключает тех, кто уже вступил.</p>
+<form id="task" hidden>
+ <div class="row"><h3>Новое поручение</h3><button id="task-cancel" type="button">Отмена</button></div>
+ <label>Что сделать<input name="title" required maxlength="90" placeholder="Например, забрать заказ"></label>
+ <label>Детали <textarea name="note" maxlength="600" placeholder="Что нужно знать исполнителю"></textarea></label>
+ <div class="row draft-point-row"><span id="draft-point" role="status"></span><button id="clear-point" type="button" hidden>Убрать точку</button></div>
+ <label>Кому<select name="assignee" aria-describedby="assignee-hint"></select></label>
+ <p id="assignee-hint" class="ui-hint">На общей доске задачу может взять любой участник. Или выбери человека, чтобы поручение появилось у него во вкладке «Мне».</p>
+ <button id="create-task" type="submit">Создать поручение</button>
+</form>
 <div class="row tabs" role="group" aria-label="Фильтр поручений"><button data-tab="board" aria-pressed="true">Доска</button><button data-tab="mine" aria-pressed="false">Мне</button><button data-tab="done" aria-pressed="false">Выполнено</button></div>
-<div id="tasks"></div></section></div></main><script type="module" src="./rooms.js?v=3"></script></html>
+<p id="tab-hint" class="ui-hint"></p><div id="tasks"></div>
+</section></div></div></main><script type="module" src="./rooms.js?v=4"></script></html>

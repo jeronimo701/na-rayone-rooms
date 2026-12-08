@@ -12,3 +12,29 @@ label{display:grid;gap:4px;margin:10px 0;font-size:.9rem}input,select,textarea{w
 #panel article{padding:14px;border:1px solid var(--edge);border-radius:12px;overflow-wrap:anywhere}
 .admin-member{margin-top:8px;padding-top:8px;border-top:1px solid var(--edge)}
 .admin-member span{flex:1}
+
+/* Room map is the main screen. Room management stays in a separate rail. */
+#app:has(#room-settings[hidden]){grid-template-columns:minmax(0,1fr)}
+.room-map-shell{height:clamp(340px,54vh,590px);position:relative;overflow:hidden;border:1px solid var(--edge);border-radius:16px;background:#242036;isolation:isolate;margin-bottom:12px}
+#room-map{position:absolute;inset:0;background:#322e46;color:#f8edf6}
+#room-map .leaflet-tile-pane{filter:saturate(.68) contrast(.88) brightness(.9)}
+#room-map .leaflet-control-attribution{background:#201829;color:#fff;font-size:10px}
+#room-map .leaflet-control-attribution a{color:#ffc1dc}
+.room-map-header{position:absolute;z-index:500;inset:10px 10px auto 50px;display:flex;justify-content:space-between;gap:6px;align-items:start;pointer-events:none}
+.room-map-header>*{pointer-events:auto}
+.room-chip,.map-tip,.room-map-header button{background:#221b31f0;border:1px solid #866984;border-radius:10px;box-shadow:0 2px 12px #17102455}
+.room-chip{padding:6px 10px;min-width:0;max-width:62%;overflow-wrap:anywhere}
+.room-chip span{font-size:.63rem;font-weight:700;letter-spacing:.08em;color:#edb1d1}
+.room-chip h2{font-size:1.03rem;margin:1px 0 0;line-height:1.18}
+.room-map-header button{flex:none;color:#ffd8ec;font-weight:800;padding:.55rem}
+.map-tip{position:absolute;z-index:500;bottom:23px;left:8px;right:auto;max-width:calc(100% - 16px);font-size:.73rem;padding:6px 8px;margin:0;pointer-events:none;color:#f8eaf7}
+.room-pin{width:24px;height:24px;border:2px solid #fff5ff;border-radius:17px 17px 17px 3px;transform:rotate(-45deg);box-shadow:0 2px 8px #25162bb0;background:#b74283}
+.room-pin[data-draft]{background:#643fd8;border-style:dashed}
+.room-board h3{margin:0 auto 0 0}.room-board .ui-hint,.ui-hint{font-size:.84rem;color:var(--muted);line-height:1.45}
+#task{border:1px solid var(--edge);padding:12px;border-radius:12px;margin:12px 0;scroll-margin-top:12px}
+#task-cancel{background:#32223e;color:var(--text);font-weight:400}
+#create-task{background:var(--accent);color:#261629;font-weight:750}
+#connection{margin:0 auto 0 0;font-size:.82rem}#invite-hint{margin:8px 0 0}
+.draft-point-row{font-size:.85rem;color:var(--muted);margin:8px 0}
+#tasks article.map-selected{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:650px){.room-map-shell{height:45svh;min-height:300px}.room-map-header{inset:8px 7px auto 46px}.room-chip{max-width:61%}.room-map-header button{font-size:.82rem}.room-chip span{font-size:.56rem}}
