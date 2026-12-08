@@ -1,7 +1,9 @@
 import {firebaseConfig} from './firebase-config.js?v=2';
 
 const $=id=>document.getElementById(id);
-const message=t=>{$('message').textContent=t};
+const inline=!!$('room-dialog');
+const dialog=$('room-dialog');
+const message=t=>{$('message').textContent=t;if(inline)$('room-notice').textContent=t;};
 const button=(label,fn)=>{
  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;
 };
@@ -42,7 +44,7 @@ const invitePattern=/^([a-zA-Z0-9]{20})\.([a-f0-9]{48})$/;
 const tokenInput=$('join').elements.code;
 const inviteFragment=new URLSearchParams(location.hash.slice(1)).get('join');
 const directRoom=new URLSearchParams(location.search).get('room');
-const startsManage=location.hash==='#manage';
+const startsManage=location.hash==='#manage'||!!(inviteFragment&&invitePattern.test(inviteFragment));
 if(inviteFragment&&invitePattern.test(inviteFragment)){
  tokenInput.value=inviteFragment;$('join-panel').open=true;
  history.replaceState(null,'',location.pathname+location.search);
@@ -62,8 +64,20 @@ const goodPoint=v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)&&Mat
 const data=(snap)=>snap.docs.map(x=>({id:x.id,...x.data()}));
 const dev=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('emulator');
 if(!firebaseConfig&&!dev)message('Комнаты ещё не подключены к серверу. Обычная карта работает отдельно.');
-else run(null,start);
+else if(!inline)run(null,start);
+else{
+ let starting=false;
+ const begin=async()=>{
+  if(starting)return;starting=true;
+  $('room-quick-status').textContent='Загружаю комнаты…';
+  try{await start()}catch{starting=false;$('room-quick-status').textContent='Комнаты не загрузились. Открой меню ещё раз.';message('Не удалось подключиться к комнатам.');}
+ };
+ $('room-quick-menu').addEventListener('toggle',()=>{if($('room-quick-menu').open)begin()});
+ $('room-toggle').onclick=()=>{if(!dialog.open)dialog.showModal();$('room-quick-menu').open=false;begin();};
+ if(startsManage||directRoom)begin();
+}
 async function start() {
+ if(inline&&startsManage&&!dialog.open)dialog.showModal();
  const [core,A,F]=await Promise.all(['app','auth','firestore'].map(name=>import('https://www.gstatic.com/firebasejs/11.10.0/firebase-'+name+'.js')));
  const app=core.initializeApp(dev?{apiKey:'demo-key',projectId:'demo-rayrooms',appId:'demo-rayrooms'}:firebaseConfig);
  const auth=A.getAuth(app), db=F.getFirestore(app);
@@ -79,8 +93,22 @@ async function start() {
  let current=null,selected='',requestedRoom='',utab='board',activeRooms=new Map(),roster=[],unRefs=()=>{},unMembers=()=>{},generation=0;
  const streams=new Map();
  let roomMap, pinLayer, ghost, draftPoint=null,fitOnLoad=false;
+ if(inline){
+  window.roomMapActions={
+   open:point=>{if(selected&&!dialog.open)openTask(point);},
+   fit:()=>{if(selected){fitOnLoad=true;renderTasks();}}
+  };
+  window.addEventListener('room-map-ready',()=>{
+   if(selected){setupMap();window.roomMapHost?.setActive(true);renderTasks();}
+  });
+ }
  function setupMap(){
   if(roomMap||!window.L)return;
+  if(inline){
+   roomMap=window.roomMapHost?.map;
+   if(roomMap)pinLayer=window.L.layerGroup().addTo(roomMap);
+   return;
+  }
   const L=window.L;
   roomMap=L.map('room-map',{scrollWheelZoom:true}).setView(mapStart,14);
   const status=$('room-map-status');
@@ -123,7 +151,7 @@ async function start() {
   $('tasks').querySelector('.map-selected')?.classList.remove('map-selected');card.classList.add('map-selected');
  }
  function paintPins(rows,ready){
-  if(!roomMap)return;
+  if(!roomMap||!selected)return;
   loadSeen();pinLayer.clearLayers();
   const coordinates=[];
   for(const task of rows){
@@ -136,11 +164,17 @@ async function start() {
   }
   if(fitOnLoad&&ready){
    fitOnLoad=false;
+   if(inline&&!coordinates.length){message('В этой комнате пока нет поручений с точками.');return;}
    if(coordinates.length===1)roomMap.setView(coordinates[0],16);
    else if(coordinates.length)roomMap.fitBounds(coordinates,{padding:[40,65],maxZoom:16});
   }
  }
  function manageRooms(show){
+  if(inline){
+   if(show&&!dialog.open)dialog.showModal();
+   if(!show&&dialog.open)dialog.close();
+   return;
+  }
   $('room-settings').hidden=!show;
   const toggle=$('room-toggle');toggle.setAttribute('aria-expanded',String(show));toggle.textContent=show&&selected?'Закрыть настройки комнаты':'Мои комнаты и приглашения';
   if(roomMap)requestAnimationFrame(()=>roomMap.invalidateSize({pan:false}));
@@ -167,7 +201,7 @@ async function start() {
  $('new-task').onclick=()=>openTask(null);
  $('task-cancel').onclick=()=>{resetTask();$('new-task').focus({preventScroll:true})};
  $('clear-point').onclick=()=>setDraftPoint(null);
- $('room-toggle').onclick=()=>{$('room-quick-menu').open=false;manageRooms($('room-settings').hidden);};
+ if(!inline)$('room-toggle').onclick=()=>{$('room-quick-menu').open=false;manageRooms($('room-settings').hidden);};
  document.addEventListener('click',e=>{if(!$('room-quick-menu').contains(e.target))$('room-quick-menu').open=false;});
 
  const loginState=(step)=>{
@@ -197,12 +231,27 @@ async function start() {
   generation++;unRefs();unMembers();streams.forEach(x=>x.stop());streams.clear();
   activeRooms.clear();selected='';requestedRoom=/^[a-zA-Z0-9]{20}$/.test(directRoom??'')?directRoom:'';roster=[];current=user?.emailVerified?user:null;
   $('rooms').replaceChildren();$('room').hidden=true;$('admin-link').hidden=true;
-  $('room-quick-menu').hidden=!current;resetTask();manageRooms(true);
+  if(inline){
+   resetTask();setInlineRoom(false);drawRooms();
+   if(user&&!current)manageRooms(true);
+  }else{$('room-quick-menu').hidden=!current;resetTask();manageRooms(true);}
   if(!current){loginState(user?'verify':'login');return;}
-  loginState('app');listenRooms(current.uid,generation);
+  loginState('app');if(inline&&!startsManage&&dialog.open)dialog.close();listenRooms(current.uid,generation);
   const epoch=generation;F.getDoc(F.doc(db,'platformAdmins',current.uid)).then(r=>{if(epoch===generation)$('admin-link').hidden=r.data()?.active!==true;}).catch(()=>{});
  }
  A.onAuthStateChanged(auth,session);
+ if(inline){
+  $('room-local').onclick=()=>{requestedRoom='';selectRoom('');$('room-quick-menu').open=false;};
+ }
+ function setInlineRoom(active){
+  if(!inline)return;
+  document.body.classList.toggle('room-active',active);
+  $('local-board').hidden=active;
+  $('room-local').hidden=!active;
+  $('map-mode').textContent=active?'КОМНАТА · '+(activeRooms.get(selected)?.name??'').toUpperCase():window.roomMapHost?.isShared?'ОТКРОЙ МИССИЮ':'КЛИК ПО КАРТЕ · НОВАЯ МИССИЯ';
+  if(!active)pinLayer?.clearLayers();
+  window.roomMapHost?.setActive(active);
+ }
  function listenRooms(uid,version){
   let revision=0;
   unRefs=F.onSnapshot(memberships(uid),async snap=>{
@@ -216,9 +265,9 @@ async function start() {
    for(const [id,room] of activeRooms)if(!streams.has(id))watchTasks(room);
    let previous='';
    try{previous=localStorage.getItem('active-room:'+uid)??'';}catch{}
-   const next=activeRooms.has(requestedRoom)?requestedRoom:activeRooms.has(selected)?selected:activeRooms.has(previous)?previous:(activeRooms.keys().next().value??'');
+   const next=activeRooms.has(requestedRoom)?requestedRoom:activeRooms.has(selected)?selected:inline?'':activeRooms.has(previous)?previous:(activeRooms.keys().next().value??'');
    if(next===requestedRoom)requestedRoom='';
-   if(next!==selected){selectRoom(next);if(startsManage&&next)manageRooms(true);}else drawRooms();
+   if(next!==selected){selectRoom(next);if(startsManage&&next&&!inline)manageRooms(true);}else drawRooms();
   },()=>message('Не удалось загрузить комнаты.'));
  }
  function drawRooms(){
@@ -227,17 +276,24 @@ async function start() {
    const choose=()=>{$('room-quick-menu').open=false;if(id===selected)manageRooms(false);else selectRoom(id);};
    for(const target of [div,menu]){const b=button(r.name,choose);b.setAttribute('aria-pressed',String(id===selected));target.append(b);}
   }
-  if(!activeRooms.size){div.textContent='Пока нет комнат. Создай новую или открой приглашение.';menu.textContent='Пока нет комнат.';}
+  if(inline){
+   $('room-toggle').textContent=current?'Мои комнаты и приглашения':'Войти в комнаты';
+   $('room-quick-status').textContent=current?(activeRooms.size?'Выбери доску':'Пока нет доступных комнат.'):'Войди, чтобы увидеть свои комнаты.';
+  }
+  if(!activeRooms.size){div.textContent='Пока нет комнат. Создай новую или открой приглашение.';if(!inline)menu.textContent='Пока нет комнат.';}
  }
  function selectRoom(id){
   unMembers();selected=id;roster=[];resetTask();drawRooms();$('room').hidden=!id;
-  manageRooms(!id);
+  if(inline){
+   setInlineRoom(!!id);
+   if(id)manageRooms(false);
+  }else manageRooms(!id);
   if(!id)return;
   try{localStorage.setItem('active-room:'+current.uid,id);}catch{}
   utab='board';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===utab)));
-  setupMap();fitOnLoad=true;
-  if(roomMap){roomMap.invalidateSize({pan:false});roomMap.setView(mapStart,14);}
-  else $('map-tip').textContent='Карта не загрузилась. Кнопка «+ Поручение» работает без неё.';
+  setupMap();fitOnLoad=!inline;
+  if(roomMap){roomMap.invalidateSize({pan:false});if(!inline)roomMap.setView(mapStart,14);}
+  else if(!inline)$('map-tip').textContent='Карта не загрузилась. Кнопка «+ Поручение» работает без неё.';
 
   const room=activeRooms.get(id);
   $('room-name').textContent=room.name;$('invite').hidden=$('revoke').hidden=$('invite-hint').hidden=room.owner!==current.uid;
@@ -291,7 +347,7 @@ async function start() {
    card.dataset.task=t.id;card.tabIndex=-1;h.textContent=t.title;p.textContent=t.note;
    info.textContent='От '+(roster.find(m=>m.id===t.author)?.nick??'участника')+(t.assignee?' · Кому: '+(roster.find(m=>m.id===t.assignee)?.nick??'участнику'):'');
    card.append(h,info,p);
-   if(goodPoint(t.point))card.append(button('Показать на карте',()=>{if(roomMap){see(t.id);renderTasks();roomMap.setView(t.point,Math.max(roomMap.getZoom(),15));$('room-map').scrollIntoView({block:'nearest'});}}));
+   if(goodPoint(t.point))card.append(button('Показать на карте',()=>{if(roomMap){see(t.id);renderTasks();roomMap.setView(t.point,Math.max(roomMap.getZoom(),15));(inline?roomMap.getContainer():$('room-map')).scrollIntoView({block:'nearest'});}}));
    if(t.status==='open')card.append(button('Взять',()=>changeTask(id,t.id,false)));
    if(t.status==='assigned'&&t.assignee===current.uid)card.append(button('Готово',()=>changeTask(id,t.id,true)));
    div.append(card);
@@ -326,7 +382,7 @@ async function start() {
  $('invite').onclick=()=>run(null,async()=>{
   const i=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
   await F.setDoc(F.doc(invites(selected),i),{expiry:F.Timestamp.fromMillis(Date.now()+7*864e5)});
-  const url=new URL(location.href);url.hash='join='+selected+'.'+i;
+  const url=new URL(location.href);if(inline)url.search='';url.hash='join='+selected+'.'+i;
   try{await navigator.clipboard.writeText(url.href);message('Приглашение скопировано. Оно действует 7 дней.');}
   catch{message('Скопируй приглашение (действует 7 дней): '+url.href);}
  });
@@ -338,8 +394,10 @@ async function start() {
  $('task').onsubmit=e=>run(e,async()=>{
   const f=e.target.elements,title=f.title.value.trim(),assignee=f.assignee.value;
   if(!title)throw publicError('Дай поручению название.');
-  const point=draftPoint;
-  await F.addDoc(tasks(selected),{title,note:f.note.value.trim(),author:current.uid,assignee,status:assignee?'assigned':'open',createdAt:now(),...(point?{point}:{})});
+  const room=selected,uid=current?.uid,point=draftPoint;
+  if(!room||!uid)throw publicError('Сначала выбери комнату.');
+  await F.addDoc(tasks(room),{title,note:f.note.value.trim(),author:uid,assignee,status:assignee?'assigned':'open',createdAt:now(),...(point?{point}:{})});
+  if(selected!==room||current?.uid!==uid)return;
   resetTask();message(assignee?'Поручение назначено.':'Поручение на общей доске.');
  });
 }
