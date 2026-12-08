@@ -1,0 +1,16 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>На районе · Комнаты</title><link rel="stylesheet" href="./rooms.css">
+<header><a href="./">◈ На районе</a><span>ЗАКРЫТЫЕ КОМНАТЫ</span><button id="logout" hidden>Выйти</button></header>
+<main><p id="message" role="status"></p>
+<section id="login" hidden><h1>Войти в комнаты</h1><p>Одна учётная запись на компьютере и телефоне. GitHub не нужен.</p>
+<form id="auth"><label>Почта<input name="email" type="email" autocomplete="email" required></label><label>Пароль<input name="pass" type="password" autocomplete="current-password" required minlength="6"></label>
+<div class="row"><button value="login">Войти</button><button value="register">Создать аккаунт</button><button id="reset" type="button">Сбросить пароль</button></div></form></section>
+<section id="verify" hidden><h1>Подтверди почту</h1><p>Открой ссылку из письма и нажми «Проверить». Так другой человек не сможет зарегистрироваться под твоей почтой.</p><div class="row"><button id="resend">Прислать письмо</button><button id="check">Проверить</button></div></section>
+<div id="app" hidden><aside><h1>Мои комнаты</h1><div id="rooms" class="row"></div>
+<details><summary>Создать комнату</summary><form id="create"><label>Название<input name="room" required maxlength="60" placeholder="Например, Семья"></label><label>Твой ник<input name="nick" required maxlength="30"></label><button>Создать</button></form></details>
+<details id="join-panel"><summary>Войти по приглашению</summary><form id="join"><label>Ссылка или код<input name="code" required maxlength="300" autocomplete="off"></label><label>Твой ник<input name="nick" required maxlength="30"></label><button>Вступить</button></form></details>
+<button id="sound" type="button">Включить звук</button></aside>
+<section id="room" hidden><div class="row"><h2 id="room-name"></h2><button id="invite" type="button" hidden>Копировать приглашение</button><button id="revoke" type="button" hidden>Отозвать приглашения</button></div>
+<p id="connection"></p><form id="task"><label>Поручение<input name="title" required maxlength="90"></label><label>Что сделать<textarea name="note" maxlength="600"></textarea></label><label>Кому<select name="assignee"></select></label><button>Создать поручение</button></form>
+<div class="row tabs" role="group" aria-label="Фильтр поручений"><button data-tab="board" aria-pressed="true">Доска</button><button data-tab="mine" aria-pressed="false">Мне</button><button data-tab="done" aria-pressed="false">Выполнено</button></div>
+<div id="tasks"></div></section></div></main><script type="module" src="./rooms.js"></script></html>

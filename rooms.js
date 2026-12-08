@@ -1,0 +1,226 @@
+import {firebaseConfig} from './firebase-config.js';
+
+const $=id=>document.getElementById(id);
+const message=t=>{$('message').textContent=t};
+const button=(label,fn)=>{
+ const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;
+};
+async function run(e,fn) {
+ e?.preventDefault();
+ const b=e?.submitter;
+ if(b)b.disabled=true;
+ try { message('');await fn(); }
+ catch(err) {
+  const explanations={'permission-denied':'Нет доступа. Проверь приглашение или обратись к владельцу комнаты.',
+   'auth/email-already-in-use':'Эта почта уже используется. Войди или сбрось пароль.',
+   'auth/weak-password':'Попробуй более длинный пароль.',
+   'auth/too-many-requests':'Слишком много попыток. Попробуй позже.',
+   'auth/invalid-credential':'Проверь почту и пароль.',
+   'auth/network-request-failed':'Не удалось связаться с сервисом. Проверь подключение.',
+   'unavailable':'Нет связи с базой. Попробуй ещё раз, когда появится сеть.'};
+  message(explanations[err.code]||(err.publicMessage??'Не получилось. Проверь подключение и попробуй ещё раз.'));
+ } finally {if(b)b.disabled=false;}
+}
+const publicError=publicMessage=>({publicMessage});
+let audio;
+function play() {
+ if(audio?.state!=='running')return;
+ const osc=audio.createOscillator(), gain=audio.createGain();
+ osc.frequency.setValueAtTime(590,audio.currentTime);osc.frequency.setValueAtTime(790,audio.currentTime+.09);
+ gain.gain.setValueAtTime(.08,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.30);
+ osc.connect(gain).connect(audio.destination);osc.start();osc.stop(audio.currentTime+.31);
+}
+const nativeSound=()=>typeof window.RoomsNative?.postMessage==='function';
+$('sound').onclick=()=>run(null,async()=>{
+ if(nativeSound()){window.RoomsNative.postMessage('enable');return;}
+ if(audio){await audio.close();audio=null;$('sound').textContent='Включить звук';return;}
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio)throw publicError('В этом браузере звуковой сигнал недоступен.');
+ audio=new Audio();await audio.resume();play();$('sound').textContent='Выключить звук';
+});
+const invitePattern=/^([a-zA-Z0-9]{20})\.([a-f0-9]{48})$/;
+const tokenInput=$('join').elements.code;
+const inviteFragment=new URLSearchParams(location.hash.slice(1)).get('join');
+if(inviteFragment&&invitePattern.test(inviteFragment)){
+ tokenInput.value=inviteFragment;$('join-panel').open=true;
+ history.replaceState(null,'',location.pathname+location.search);
+}
+function inviteFrom(raw){
+ const text=raw.trim();if(invitePattern.test(text))return invitePattern.exec(text);
+ let invite;
+ try {invite=new URLSearchParams(new URL(text).hash.slice(1)).get('join');} catch {}
+ return invitePattern.exec(invite??'');
+}
+const data=(snap)=>snap.docs.map(x=>({id:x.id,...x.data()}));
+const dev=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('emulator');
+if(!firebaseConfig&&!dev)message('Комнаты ещё не подключены к серверу. Обычная карта работает отдельно.');
+else run(null,start);
+async function start() {
+ const [core,A,F]=await Promise.all(['app','auth','firestore'].map(name=>import('https://www.gstatic.com/firebasejs/11.10.0/firebase-'+name+'.js')));
+ const app=core.initializeApp(dev?{apiKey:'demo-key',projectId:'demo-rayrooms',appId:'demo-rayrooms'}:firebaseConfig);
+ const auth=A.getAuth(app), db=F.getFirestore(app);
+ if(dev){A.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});F.connectFirestoreEmulator(db,'127.0.0.1',8080);}
+ const rooms=F.collection(db,'rooms');
+ const ownRoom=(u,r)=>F.doc(db,'users',u,'roomRefs',r);
+ const memberships=u=>F.collection(db,'users',u,'roomRefs');
+ const roomDoc=r=>F.doc(rooms,r);
+ const members=r=>F.collection(roomDoc(r),'members');
+ const tasks=r=>F.collection(roomDoc(r),'tasks');
+ const invites=r=>F.collection(roomDoc(r),'invites');
+ const now=F.serverTimestamp;
+ let current=null,selected='',utab='board',activeRooms=new Map(),roster=[],unRefs=()=>{},unMembers=()=>{},generation=0;
+ const streams=new Map();
+ const loginState=(step)=>{
+  $('login').hidden=step!=='login';$('verify').hidden=step!=='verify';$('app').hidden=step!=='app';$('logout').hidden=step==='login';
+ };
+ const credentials=()=>$('auth').elements;
+ $('auth').onsubmit=e=>run(e,async()=>{
+  const f=credentials(),mail=f.email.value.trim(),password=f.pass.value;
+  if(e.submitter?.value==='register'){
+   const {user}=await A.createUserWithEmailAndPassword(auth,mail,password);
+   await A.sendEmailVerification(user);message('Отправила ссылку для подтверждения.');
+  }else await A.signInWithEmailAndPassword(auth,mail,password);
+  f.pass.value='';
+ });
+ $('reset').onclick=()=>run(null,async()=>{
+  if(!credentials().email.reportValidity())return;
+  await A.sendPasswordResetEmail(auth,credentials().email.value.trim());message('Если учётная запись есть, письмо придёт на эту почту.');
+ });
+ $('resend').onclick=()=>run(null,async()=>{await A.sendEmailVerification(auth.currentUser);message('Письмо отправлено. Проверь также папку «Спам».')});
+ $('check').onclick=()=>run(null,async()=>{
+  await A.reload(auth.currentUser);
+  if(!auth.currentUser.emailVerified)throw publicError('Адрес пока не подтверждён.');
+  await auth.currentUser.getIdToken(true);session(auth.currentUser);
+ });
+ $('logout').onclick=()=>run(null,()=>A.signOut(auth));
+ function session(user){
+  generation++;unRefs();unMembers();streams.forEach(x=>x.stop());streams.clear();
+  activeRooms.clear();selected='';roster=[];current=user?.emailVerified?user:null;
+  $('rooms').replaceChildren();$('room').hidden=true;
+  if(!current){loginState(user?'verify':'login');return;}
+  loginState('app');listenRooms(current.uid,generation);
+ }
+ A.onAuthStateChanged(auth,session);
+ function listenRooms(uid,version){
+  let revision=0;
+  unRefs=F.onSnapshot(memberships(uid),async snap=>{
+   const rev=++revision;
+   const docs=await Promise.all(snap.docs.map(async ref=>{
+    try{const r=await F.getDoc(roomDoc(ref.id));return r.exists()?{id:r.id,...r.data()}:null;}catch{return null;}
+   }));
+   if(version!==generation||rev!==revision)return;
+   activeRooms=new Map(docs.filter(Boolean).map(r=>[r.id,r]));
+   streams.forEach((x,id)=>{if(!activeRooms.has(id)){x.stop();streams.delete(id);}});
+   for(const [id,room] of activeRooms)if(!streams.has(id))watchTasks(room);
+   const next=activeRooms.has(selected)?selected:(activeRooms.keys().next().value??'');
+   if(next!==selected)selectRoom(next);else drawRooms();
+  },()=>message('Не удалось загрузить комнаты.'));
+ }
+ function drawRooms(){
+  const div=$('rooms');div.replaceChildren();
+  for(const [id,r] of activeRooms){
+   const b=button(r.name,()=>selectRoom(id));b.setAttribute('aria-pressed',String(id===selected));div.append(b);
+  }
+  if(!activeRooms.size)div.textContent='Пока нет комнат. Создай новую или открой приглашение.';
+ }
+ function selectRoom(id){
+  unMembers();selected=id;roster=[];$('task').reset();drawRooms();$('room').hidden=!id;
+  if(!id)return;
+  const room=activeRooms.get(id);
+  $('room-name').textContent=room.name;$('invite').hidden=$('revoke').hidden=room.owner!==current.uid;
+  renderTasks();
+  unMembers=F.onSnapshot(members(id),s=>{
+   if(selected!==id)return;
+   roster=data(s).sort((a,b)=>a.nick.localeCompare(b.nick,'ru'));renderRoster();renderTasks();
+  },()=>message('Список участников недоступен.'));
+  renderRoster();
+ }
+ function renderRoster(){
+  const select=$('task').elements.assignee,old=select.value;
+  select.replaceChildren(new Option('На общую доску',''));
+  for(const r of roster)select.append(new Option(r.nick+(r.id===current.uid?' (я)':''),r.id));
+  if(roster.some(r=>r.id===old))select.value=old;
+ }
+ function watchTasks(room){
+  const state={rows:[],loaded:false,online:false,stop:null};streams.set(room.id,state);
+  const q=F.query(tasks(room.id),F.orderBy('createdAt','desc'),F.limit(80));
+  state.stop=F.onSnapshot(q,{includeMetadataChanges:true},s=>{
+   if(!current||!streams.has(room.id))return;
+   state.rows=data(s);state.online=!s.metadata.fromCache;
+   if(state.online){
+    if(state.loaded){
+     const incoming=s.docChanges().filter(c=>c.type==='added'&&!c.doc.metadata.hasPendingWrites)
+      .map(c=>c.doc.data()).filter(t=>t.author!==current.uid&&(t.assignee===current.uid||t.status==='open'));
+     if(incoming.length){
+      const kind=incoming.some(t=>t.assignee===current.uid)?'assigned':'board';
+      message((kind==='assigned'?'Новое поручение для тебя · ':'Новое поручение на доске · ')+room.name);
+      if(nativeSound())window.RoomsNative.postMessage(kind);else if(!document.hidden)play();
+     }
+    }
+    state.loaded=true;
+   }
+   if(room.id===selected)renderTasks();
+  },()=>{
+   if(room.id===selected)message('Доска недоступна. Проверь подключение и права доступа.');
+  });
+ }
+ function renderTasks(){
+  const div=$('tasks'),state=streams.get(selected),id=selected;div.replaceChildren();
+  $('connection').textContent=state?.online?'Обновляется автоматически':'Подключаемся к доске…';
+  const rows=(state?.rows??[]).filter(t=>utab==='done'?t.status==='done':utab==='mine'?t.status!=='done'&&t.assignee===current.uid:t.status==='open');
+  for(const t of rows) {
+   const card=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p'),info=document.createElement('small');
+   h.textContent=t.title;p.textContent=t.note;
+   info.textContent='От '+(roster.find(m=>m.id===t.author)?.nick??'участника')+(t.assignee?' · Кому: '+(roster.find(m=>m.id===t.assignee)?.nick??'участнику'):'');
+   card.append(h,info,p);
+   if(t.status==='open')card.append(button('Взять',()=>changeTask(id,t.id,false)));
+   if(t.status==='assigned'&&t.assignee===current.uid)card.append(button('Готово',()=>changeTask(id,t.id,true)));
+   div.append(card);
+  }
+  if(!rows.length)div.textContent=state?.online?'Здесь пока пусто.':'Ждём данные…';
+ }
+ function changeTask(r,id,done){
+  return run(null,()=>F.runTransaction(db,async tx=>{
+   const ref=F.doc(tasks(r),id),t=(await tx.get(ref)).data();
+   if(!t||t.status!==(done?'assigned':'open'))throw publicError('Поручение уже изменили.');
+   tx.update(ref,done?{status:'done'}:{status:'assigned',assignee:current.uid});
+  }));
+ }
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+  utab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderTasks();
+ });
+ $('create').onsubmit=e=>run(e,async()=>{
+  const f=e.target.elements,name=f.room.value.trim(),nick=f.nick.value.trim();if(!name||!nick)throw publicError('Введи название и ник.');
+  const u=current.uid,r=F.doc(rooms),batch=F.writeBatch(db);
+  batch.set(r,{name,owner:u,createdAt:now()});
+  batch.set(F.doc(members(r.id),u),{nick,joinedAt:now()});batch.set(ownRoom(u,r.id),{joinedAt:now(),proof:''});
+  await batch.commit();e.target.reset();message('Комната создана.');
+ });
+ $('join').onsubmit=e=>run(e,async()=>{
+  const f=e.target.elements,match=inviteFrom(f.code.value),nick=f.nick.value.trim();
+  if(!match||!nick)throw publicError('Нужны действительная ссылка-приглашение и ник.');
+  const [,r,i]=match,u=current.uid;
+  if(activeRooms.has(r)){selectRoom(r);return;}
+  const batch=F.writeBatch(db);
+  batch.set(F.doc(members(r),u),{nick,joinedAt:now()});batch.set(ownRoom(u,r),{joinedAt:now(),proof:i});
+  await batch.commit();e.target.reset();message('Ты в комнате.');
+ });
+ $('invite').onclick=()=>run(null,async()=>{
+  const i=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
+  await F.setDoc(F.doc(invites(selected),i),{expiry:F.Timestamp.fromMillis(Date.now()+7*864e5)});
+  const url=new URL(location.href);url.hash='join='+selected+'.'+i;
+  try{await navigator.clipboard.writeText(url.href);message('Приглашение скопировано. Оно действует 7 дней.');}
+  catch{message('Скопируй приглашение (действует 7 дней): '+url.href);}
+ });
+ $('revoke').onclick=()=>run(null,async()=>{
+  if(!confirm('Отозвать все ссылки? Люди, которые уже вступили, останутся в комнате.'))return;
+  const docs=await F.getDocs(invites(selected)),batch=F.writeBatch(db);
+  docs.docs.forEach(d=>batch.delete(d.ref));await batch.commit();message('Ссылки отозваны.');
+ });
+ $('task').onsubmit=e=>run(e,async()=>{
+  const f=e.target.elements,title=f.title.value.trim(),assignee=f.assignee.value;
+  if(!title)throw publicError('Дай поручению название.');
+  await F.addDoc(tasks(selected),{title,note:f.note.value.trim(),author:current.uid,assignee,status:assignee?'assigned':'open',createdAt:now()});
+  e.target.reset();message(assignee?'Поручение назначено.':'Поручение на общей доске.');
+ });
+}

@@ -1,0 +1,65 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function person(){return request.auth != null && request.auth.token.email_verified == true;}
+  function me(){return request.auth.uid;}
+  function room(r){return /databases/$(database)/documents/rooms/$(r);}
+  function memberPath(r,u){return /databases/$(database)/documents/rooms/$(r)/members/$(u);}
+  function userRoom(u,r){return /databases/$(database)/documents/users/$(u)/roomRefs/$(r);}
+  function invitePath(r,i){return /databases/$(database)/documents/rooms/$(r)/invites/$(i);}
+  function member(r){return person() && exists(memberPath(r,me()));}
+  function owner(r){return person() && get(room(r)).data.owner == me();}
+  function str(s,n){return s is string && s.size() > 0 && s.size() <= n;}
+  function fields(d,k){return d.keys().hasOnly(k) && d.keys().hasAll(k);}
+  match /users/{user}/roomRefs/{r} {
+   allow read, delete: if person() && user==me();
+   allow create, update: if person() && user==me()
+    && fields(request.resource.data,['joinedAt','proof']) && request.resource.data.joinedAt==request.time
+    && request.resource.data.proof is string && request.resource.data.proof.size()<=48
+    && existsAfter(memberPath(r,user));
+  }
+  match /rooms/{r} {
+   allow get: if member(r);
+   allow create: if person() && fields(request.resource.data,['owner','name','createdAt'])
+    && request.resource.data.owner==me() && str(request.resource.data.name,60)
+    && request.resource.data.createdAt==request.time
+    && existsAfter(memberPath(r,me()));
+   match /members/{u} {
+    function proof(){return getAfter(userRoom(u,r)).data.proof;}
+    allow read: if member(r);
+    allow create: if person() && u==me() && existsAfter(room(r))
+     && fields(request.resource.data,['nick','joinedAt'])
+     && str(request.resource.data.nick,30) && request.resource.data.joinedAt==request.time
+     && getAfter(userRoom(u,r)).data.joinedAt==request.time
+     && ((proof()=='' && getAfter(room(r)).data.owner==me())
+      || (proof() is string && proof().matches('^[0-9a-f]{48}$')
+       && get(invitePath(r,proof())).data.expiry > request.time));
+    allow delete: if member(r) && get(room(r)).data.owner!=u && me()==u;
+   }
+   match /invites/{i} {
+    allow get,list: if owner(r);
+    allow create: if owner(r) && i.matches('^[0-9a-f]{48}$')
+     && fields(request.resource.data,['expiry']) && request.resource.data.expiry is timestamp
+     && request.resource.data.expiry>request.time
+     && request.resource.data.expiry<request.time+duration.value(8,'d');
+    allow delete: if owner(r);
+   }
+   match /tasks/{t} {
+    function canTake(){return resource.data.assignee=='' && resource.data.status=='open'
+     && request.resource.data.assignee==me() && request.resource.data.status=='assigned'
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignee','status']);}
+    function canComplete(){return resource.data.assignee==me() && resource.data.status=='assigned'
+     && request.resource.data.status=='done' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);}
+    allow read: if member(r);
+    allow create: if member(r)
+     && fields(request.resource.data,['title','note','author','assignee','status','createdAt'])
+     && str(request.resource.data.title,90) && request.resource.data.note is string && request.resource.data.note.size()<=600
+     && request.resource.data.author==me() && request.resource.data.createdAt==request.time
+     && ((request.resource.data.assignee=='' && request.resource.data.status=='open') ||
+         (request.resource.data.assignee is string && request.resource.data.status=='assigned' &&
+          exists(memberPath(r,request.resource.data.assignee))));
+    allow update: if member(r) && (canTake() || canComplete());
+   }
+  }
+ }
+}
