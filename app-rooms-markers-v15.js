@@ -316,7 +316,7 @@ const MAP_PALETTES={
 // Liberty uses an independent extrusion layer from z14; flat fills keep their
 // existing palette, while these close-up tints preserve directional shading.
 const MAP_CLOSE_BUILDINGS={
- zelda:"#aa8b64",vice:"#575181",vi:"#8797b0",courier:"#7f9a92",metro:"#9dabb4",terminal:"#355b40"
+ zelda:"#aa8b64",vice:"#575181",vi:"#8797b0",courier:"#7f9a92",terminal:"#355b40"
 };
 let vector=null,raster=null,styleRevision=0,styleRaw=null,startTimer=0;
 function colourStyle(raw,t){
@@ -362,19 +362,10 @@ function colourStyle(raw,t){
    if(["place","water_name","poi"].includes(k))l.layout["text-field"]=["coalesce",["get","name:ru"],["get","name"],["get","name:en"],""];
   }
   EXTRA[t]?.modifyLayer?.(l);
-  if(k==="building"){
-   if(l.type==="fill-extrusion"){
-    paint["fill-extrusion-color"]=MAP_CLOSE_BUILDINGS[t]||p.building;
-    paint["fill-extrusion-vertical-gradient"]=true;
-    if(t==="metro"){
-     // Keep the schematic calm but let the real close-up buildings read in 3D.
-     l.layout={...l.layout,visibility:"visible"};
-     paint["fill-extrusion-opacity"]=.59;
-    }
-   } else if(t==="metro"&&l.type==="fill"&&l.maxzoom!=null&&l.maxzoom<=14){
-    // Retain faint footprints under and beside 3D geometry, including hide_3d features.
-    delete l.maxzoom;
-   }
+  // Mini Metro intentionally keeps its flat schematic instead of 3D buildings.
+  if(t!=="metro"&&k==="building"&&l.type==="fill-extrusion"){
+   paint["fill-extrusion-color"]=MAP_CLOSE_BUILDINGS[t]||p.building;
+   paint["fill-extrusion-vertical-gradient"]=true;
   }
  }
  return spec;
