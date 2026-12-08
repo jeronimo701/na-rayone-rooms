@@ -10,6 +10,16 @@ service cloud.firestore {
   function admin(){return person() && get(/databases/$(database)/documents/platformAdmins/$(me())).data.active == true;}
   function control(r){return /databases/$(database)/documents/roomControls/$(r);}
   function ban(r,u){return /databases/$(database)/documents/rooms/$(r)/blocks/$(u);}
+  function mute(r,u){return /databases/$(database)/documents/rooms/$(r)/mutes/$(u);}
+  function policy(r){return /databases/$(database)/documents/rooms/$(r)/settings/missions;}
+  function quota(r,u){return /databases/$(database)/documents/rooms/$(r)/missionQuotas/$(u);}
+  function taskPath(r,t){return /databases/$(database)/documents/rooms/$(r)/tasks/$(t);}
+  function quotaCount(r,u){return exists(quota(r,u)) ? get(quota(r,u)).data.count : 0;}
+  function limit(r){return exists(policy(r)) ? get(policy(r)).data.limit : 5;}
+  function moveCount(r,u,t,delta){
+   let after=getAfter(quota(r,u)).data;
+   return after.task==t && after.count==quotaCount(r,u)+delta;
+  }
   function member(r){
    return person() && exists(memberPath(r,me())) && !exists(control(r)) && !exists(ban(r,me()));
   }
@@ -67,13 +77,43 @@ service cloud.firestore {
      && request.resource.data.expiry<request.time+duration.value(8,'d');
     allow delete: if owner(r) || admin();
    }
+   match /settings/missions {
+    allow get: if member(r) || admin();
+    allow create,update: if admin() && exists(room(r))
+     && fields(request.resource.data,['limit']) && request.resource.data.limit is int
+     && request.resource.data.limit>=1 && request.resource.data.limit<=100;
+   }
+   match /mutes/{u} {
+    allow get: if admin() || (member(r) && me()==u);
+    allow list: if admin();
+    allow create,update: if admin() && exists(memberPath(r,u))
+     && fields(request.resource.data,['at']) && request.resource.data.at==request.time;
+    allow delete: if admin();
+   }
+   match /missionQuotas/{u} {
+    allow get: if member(r) || admin();
+    function validMove() {
+     let d=request.resource.data;
+     let task=taskPath(r,d.task);
+     let count=quotaCount(r,u);
+     return fields(d,['count','task']) && d.task is string && d.task.matches('^[A-Za-z0-9]{20}$')
+      && d.count is int && d.count>=0 &&
+      ((d.count==count+1 && me()==u && !exists(task)
+       && getAfter(task).data.author==u && getAfter(task).data.tracked==true)
+       || (d.count==count-1 && get(task).data.author==u && get(task).data.tracked==true
+       && get(task).data.status in ['open','assigned']
+       && (!existsAfter(task) || getAfter(task).data.status=='done')));
+    }
+    allow create,update: if member(r) && validMove();
+   }
    match /tasks/{t} {
     function pointOK(p){return p is list && p.size()==2 &&
      p[0] is number && p[1] is number &&
      p[0]>=-85 && p[0]<=85 && p[1]>=-180 && p[1]<=180;}
     function taskFields(d){
      return d.keys().hasAll(['title','note','author','assignee','status','createdAt'])
-      && d.keys().hasOnly(['title','note','author','assignee','status','createdAt','point','kind','reward','deadline','place'])
+      && d.keys().hasOnly(['title','note','author','assignee','status','createdAt','point','kind','reward','deadline','place','tracked'])
+      && (!('tracked' in d) || d.tracked==true)
       && (!d.keys().hasAny(['point']) || pointOK(d.point))
       && (!('kind' in d) || d.kind in ['coffee','shop','pickup','other','gift','food','home','date'])
       && (!('reward' in d) || (d.reward is int && d.reward>=0 && d.reward<=3))
@@ -84,9 +124,12 @@ service cloud.firestore {
      && request.resource.data.assignee==me() && request.resource.data.status=='assigned'
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignee','status']);}
     function canComplete(){return resource.data.assignee==me() && resource.data.status=='assigned'
-     && request.resource.data.status=='done' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);}
+     && request.resource.data.status=='done' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+     && (!resource.data.get('tracked',false) || moveCount(r,resource.data.author,t,-1));}
     allow read: if member(r);
     allow create: if member(r)
+     && !exists(mute(r,me())) && request.resource.data.tracked==true
+     && quotaCount(r,me())<limit(r) && moveCount(r,me(),t,1)
      && taskFields(request.resource.data)
      && str(request.resource.data.title,90) && request.resource.data.note is string && request.resource.data.note.size()<=600
      && request.resource.data.author==me() && request.resource.data.createdAt==request.time
@@ -100,7 +143,8 @@ service cloud.firestore {
       && str(d.title,90) && d.note is string && d.note.size()<=600;
     }
     allow update: if member(r) && (canTake() || canComplete() || canEditDetails());
-    allow delete: if member(r) && resource.data.author==me();
+    allow delete: if member(r) && resource.data.author==me()
+     && (!resource.data.get('tracked',false) || resource.data.status=='done' || moveCount(r,me(),t,-1));
    }
   }
  }
