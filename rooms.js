@@ -41,6 +41,8 @@ $('sound').onclick=()=>run(null,async()=>{
 const invitePattern=/^([a-zA-Z0-9]{20})\.([a-f0-9]{48})$/;
 const tokenInput=$('join').elements.code;
 const inviteFragment=new URLSearchParams(location.hash.slice(1)).get('join');
+const directRoom=new URLSearchParams(location.search).get('room');
+const startsManage=location.hash==='#manage';
 if(inviteFragment&&invitePattern.test(inviteFragment)){
  tokenInput.value=inviteFragment;$('join-panel').open=true;
  history.replaceState(null,'',location.pathname+location.search);
@@ -81,7 +83,21 @@ async function start() {
   if(roomMap||!window.L)return;
   const L=window.L;
   roomMap=L.map('room-map',{scrollWheelZoom:true}).setView(mapStart,14);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(roomMap);
+  const status=$('room-map-status');
+  const loading=text=>{status.textContent=text;status.hidden=!text;};
+  const unavailable='Подложка не загрузилась. Точки и поручения доступны; чтобы повторить загрузку, обнови страницу.';
+  loading('Загружаю карту…');
+  try{
+   if(!L.maplibreGL)throw new Error('Map library unavailable');
+   const layer=L.maplibreGL({
+    style:'https://tiles.openfreemap.org/styles/liberty',interactive:false,
+    attribution:'<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'
+   }).addTo(roomMap);
+   const vector=layer.getMaplibreMap();
+   const timeout=setTimeout(()=>loading(unavailable),12000);
+   const ready=()=>{clearTimeout(timeout);loading('');};
+   if(vector.loaded())ready();else vector.once('load',ready);
+  }catch{loading(unavailable);}
   pinLayer=L.layerGroup().addTo(roomMap);
   roomMap.on('click',e=>{
    if(!selected)return;
@@ -90,7 +106,16 @@ async function start() {
    openTask(coord);
   });
  }
- const iconFor=draft=>window.L.divIcon({className:'room-map-icon',html:draft?'<div class="room-pin" data-draft></div>':'<div class="room-pin"></div>',iconSize:[24,24],iconAnchor:[12,23]});
+ const iconFor=(draft,unread=false)=>window.L.divIcon({className:'room-map-icon',html:draft?'<div class="room-pin" data-draft></div>':unread?'<div class="room-pin room-pin-new"><span>!</span></div>':'<div class="room-pin"></div>',iconSize:unread?[34,34]:[24,24],iconAnchor:unread?[17,32]:[12,23]});
+ let rememberedFor='',viewed=new Set();
+ function loadSeen(){
+  const key='room-seen:'+current.uid+':'+selected;
+  if(rememberedFor!==key){rememberedFor=key;try{viewed=new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{viewed=new Set()}}
+ }
+ function see(id){loadSeen();viewed.add(id);try{localStorage.setItem(rememberedFor,JSON.stringify([...viewed].slice(-400)))}catch{}}
+ const unseen=t=>t.author!==current.uid&&t.status!=='done'&&!viewed.has(t.id);
+ function switchTab(tab){utab=tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tab===utab)));renderTasks();}
+
  function focusCard(id){
   const card=[...$('tasks').children].find(e=>e.dataset.task===id);
   if(!card)return;
@@ -99,14 +124,15 @@ async function start() {
  }
  function paintPins(rows,ready){
   if(!roomMap)return;
-  pinLayer.clearLayers();
+  loadSeen();pinLayer.clearLayers();
   const coordinates=[];
   for(const task of rows){
    if(!goodPoint(task.point))continue;
    coordinates.push(task.point);
-   const marker=window.L.marker(task.point,{icon:iconFor(false),title:task.title,alt:task.title,bubblingMouseEvents:false}).addTo(pinLayer);
+   const title=(unseen(task)?'Новая миссия: ':'')+task.title;
+   const marker=window.L.marker(task.point,{icon:iconFor(false,unseen(task)),title,alt:title,bubblingMouseEvents:false}).addTo(pinLayer);
    const text=document.createElement('span');text.textContent=task.title;marker.bindTooltip(text);
-   marker.on('click',()=>focusCard(task.id));
+   marker.on('click',()=>{see(task.id);switchTab(task.status==='done'?'done':task.status==='open'?'board':'mine');focusCard(task.id);});
   }
   if(fitOnLoad&&ready){
    fitOnLoad=false;
@@ -116,7 +142,7 @@ async function start() {
  }
  function manageRooms(show){
   $('room-settings').hidden=!show;
-  const toggle=$('room-toggle');toggle.setAttribute('aria-expanded',String(show));toggle.textContent=show&&selected?'К карте':'Мои комнаты';
+  const toggle=$('room-toggle');toggle.setAttribute('aria-expanded',String(show));toggle.textContent=show&&selected?'Закрыть настройки комнаты':'Мои комнаты и приглашения';
   if(roomMap)requestAnimationFrame(()=>roomMap.invalidateSize({pan:false}));
  }
  function setDraftPoint(point){
@@ -141,7 +167,8 @@ async function start() {
  $('new-task').onclick=()=>openTask(null);
  $('task-cancel').onclick=()=>{resetTask();$('new-task').focus({preventScroll:true})};
  $('clear-point').onclick=()=>setDraftPoint(null);
- $('room-toggle').onclick=()=>manageRooms($('room-settings').hidden);
+ $('room-toggle').onclick=()=>{$('room-quick-menu').open=false;manageRooms($('room-settings').hidden);};
+ document.addEventListener('click',e=>{if(!$('room-quick-menu').contains(e.target))$('room-quick-menu').open=false;});
 
  const loginState=(step)=>{
   $('login').hidden=step!=='login';$('verify').hidden=step!=='verify';$('app').hidden=step!=='app';$('logout').hidden=step==='login';
@@ -168,9 +195,9 @@ async function start() {
  $('logout').onclick=()=>run(null,()=>A.signOut(auth));
  function session(user){
   generation++;unRefs();unMembers();streams.forEach(x=>x.stop());streams.clear();
-  activeRooms.clear();selected='';requestedRoom='';roster=[];current=user?.emailVerified?user:null;
+  activeRooms.clear();selected='';requestedRoom=/^[a-zA-Z0-9]{20}$/.test(directRoom??'')?directRoom:'';roster=[];current=user?.emailVerified?user:null;
   $('rooms').replaceChildren();$('room').hidden=true;$('admin-link').hidden=true;
-  $('room-toggle').hidden=!current;resetTask();manageRooms(true);
+  $('room-quick-menu').hidden=!current;resetTask();manageRooms(true);
   if(!current){loginState(user?'verify':'login');return;}
   loginState('app');listenRooms(current.uid,generation);
   const epoch=generation;F.getDoc(F.doc(db,'platformAdmins',current.uid)).then(r=>{if(epoch===generation)$('admin-link').hidden=r.data()?.active!==true;}).catch(()=>{});
@@ -191,15 +218,16 @@ async function start() {
    try{previous=localStorage.getItem('active-room:'+uid)??'';}catch{}
    const next=activeRooms.has(requestedRoom)?requestedRoom:activeRooms.has(selected)?selected:activeRooms.has(previous)?previous:(activeRooms.keys().next().value??'');
    if(next===requestedRoom)requestedRoom='';
-   if(next!==selected)selectRoom(next);else drawRooms();
+   if(next!==selected){selectRoom(next);if(startsManage&&next)manageRooms(true);}else drawRooms();
   },()=>message('Не удалось загрузить комнаты.'));
  }
  function drawRooms(){
-  const div=$('rooms');div.replaceChildren();
+  const div=$('rooms'),menu=$('room-quick-items');div.replaceChildren();menu.replaceChildren();
   for(const [id,r] of activeRooms){
-   const b=button(r.name,()=>{if(id===selected)manageRooms(false);else selectRoom(id)});b.setAttribute('aria-pressed',String(id===selected));div.append(b);
+   const choose=()=>{$('room-quick-menu').open=false;if(id===selected)manageRooms(false);else selectRoom(id);};
+   for(const target of [div,menu]){const b=button(r.name,choose);b.setAttribute('aria-pressed',String(id===selected));target.append(b);}
   }
-  if(!activeRooms.size)div.textContent='Пока нет комнат. Создай новую или открой приглашение.';
+  if(!activeRooms.size){div.textContent='Пока нет комнат. Создай новую или открой приглашение.';menu.textContent='Пока нет комнат.';}
  }
  function selectRoom(id){
   unMembers();selected=id;roster=[];resetTask();drawRooms();$('room').hidden=!id;
@@ -222,7 +250,7 @@ async function start() {
  }
  function renderRoster(){
   const select=$('task').elements.assignee,old=select.value;
-  select.replaceChildren(new Option('На общую доску',''));
+  select.replaceChildren(new Option('Общая миссия',''));
   for(const r of roster)select.append(new Option(r.nick+(r.id===current.uid?' (я)':''),r.id));
   if(roster.some(r=>r.id===old))select.value=old;
  }
@@ -263,13 +291,13 @@ async function start() {
    card.dataset.task=t.id;card.tabIndex=-1;h.textContent=t.title;p.textContent=t.note;
    info.textContent='От '+(roster.find(m=>m.id===t.author)?.nick??'участника')+(t.assignee?' · Кому: '+(roster.find(m=>m.id===t.assignee)?.nick??'участнику'):'');
    card.append(h,info,p);
-   if(goodPoint(t.point))card.append(button('Показать на карте',()=>{if(roomMap){roomMap.setView(t.point,Math.max(roomMap.getZoom(),15));$('room-map').scrollIntoView({block:'nearest'});}}));
+   if(goodPoint(t.point))card.append(button('Показать на карте',()=>{if(roomMap){see(t.id);renderTasks();roomMap.setView(t.point,Math.max(roomMap.getZoom(),15));$('room-map').scrollIntoView({block:'nearest'});}}));
    if(t.status==='open')card.append(button('Взять',()=>changeTask(id,t.id,false)));
    if(t.status==='assigned'&&t.assignee===current.uid)card.append(button('Готово',()=>changeTask(id,t.id,true)));
    div.append(card);
   }
   if(!rows.length)div.textContent=state?.online?'Здесь пока пусто.':'Ждём данные…';
-  paintPins(rows,state?.online);
+  paintPins((state?.rows??[]).filter(t=>t.status==='open'||(t.status==='assigned'&&t.assignee===current.uid)||(utab==='done'&&t.status==='done')),state?.online);
  }
  function changeTask(r,id,done){
   return run(null,()=>F.runTransaction(db,async tx=>{
@@ -278,9 +306,7 @@ async function start() {
    tx.update(ref,done?{status:'done'}:{status:'assigned',assignee:current.uid});
   }));
  }
- document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
-  utab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderTasks();
- });
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
  $('create').onsubmit=e=>run(e,async()=>{
   const f=e.target.elements,name=f.room.value.trim(),nick=f.nick.value.trim();if(!name||!nick)throw publicError('Введи название и ник.');
   const u=current.uid,r=F.doc(rooms),batch=F.writeBatch(db);

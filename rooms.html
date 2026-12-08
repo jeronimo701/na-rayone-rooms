@@ -1,6 +1,6 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<title>На районе · Комнаты</title><link rel="stylesheet" href="./leaflet.css"><link rel="stylesheet" href="./rooms.css?v=4"><script defer src="./leaflet.js"></script>
-<header><a href="./">◈ На районе</a><span>ЗАКРЫТЫЕ КОМНАТЫ</span><button id="room-toggle" type="button" aria-controls="room-settings" aria-expanded="true" hidden>Мои комнаты</button><a href="./admin.html" id="admin-link" hidden>Админка</a><button id="logout" hidden>Выйти</button></header>
+<title>На районе · Комнаты</title><link rel="stylesheet" href="./leaflet.css"><link rel="stylesheet" href="./rooms.css?v=5"><link rel="stylesheet" href="./room-menu.css?v=1"><script defer src="./leaflet.js"></script><link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.18.0/dist/maplibre-gl.css" integrity="sha384-q7EDwLXBfakVimqzBJqFCTxpgy7B18buhebV158qkVMCEVAaUnU3fQTEfWgYz+7g" crossorigin="anonymous"><script defer src="https://unpkg.com/maplibre-gl@5.18.0/dist/maplibre-gl.js" integrity="sha384-MYTfGytf3SxNyO7ZAu/U0wHCcs3NpqE92Q3wBz5PQhat8kEA/wbwb9qY6H/JLyuR" crossorigin="anonymous"></script><script defer src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.2/leaflet-maplibre-gl.js" integrity="sha384-ZKxYl00xGmiHEkJHDvj3R0VrT/0hEGlK7NgYMhDPLUuVREQxpqWuKMCysEH1vgNM" crossorigin="anonymous"></script>
+<header><a href="./">◈ На районе</a><span>ЗАКРЫТЫЕ КОМНАТЫ</span><details class="room-quick-menu" id="room-quick-menu" hidden><summary>◈ Комнаты</summary><div class="room-quick-panel"><p>Переключить доску</p><div id="room-quick-items"></div><button id="room-toggle" type="button" aria-controls="room-settings" aria-expanded="true">Мои комнаты и приглашения</button></div></details><a href="./admin.html" id="admin-link" hidden>Админка</a><button id="logout" hidden>Выйти</button></header>
 <main><p id="message" role="status"></p>
 <section id="login" hidden><h1>Войти в комнаты</h1><p>Одна учётная запись на компьютере и телефоне. GitHub не нужен.</p>
 <form id="auth"><label>Почта<input name="email" type="email" autocomplete="email" required></label><label>Пароль<input name="pass" type="password" autocomplete="current-password" required minlength="6"></label>
@@ -17,6 +17,7 @@
    <div class="room-chip"><span>ТЕКУЩАЯ КОМНАТА</span><h2 id="room-name"></h2></div>
    <button id="new-task" type="button" aria-controls="task" aria-expanded="false">+ Поручение</button>
  </div>
+ <p id="room-map-status" class="map-status" role="status" hidden></p>
  <p id="map-tip" class="map-tip">Нажми на карту, чтобы создать поручение с точкой. По значку можно открыть задачу.</p>
 </div>
 <section class="room-board">
@@ -27,10 +28,10 @@
  <label>Что сделать<input name="title" required maxlength="90" placeholder="Например, забрать заказ"></label>
  <label>Детали <textarea name="note" maxlength="600" placeholder="Что нужно знать исполнителю"></textarea></label>
  <div class="row draft-point-row"><span id="draft-point" role="status"></span><button id="clear-point" type="button" hidden>Убрать точку</button></div>
- <label>Кому<select name="assignee" aria-describedby="assignee-hint"></select></label>
+ <label>Для кого<select name="assignee" aria-describedby="assignee-hint"></select></label>
  <p id="assignee-hint" class="ui-hint">На общей доске задачу может взять любой участник. Или выбери человека, чтобы поручение появилось у него во вкладке «Мне».</p>
  <button id="create-task" type="submit">Создать поручение</button>
 </form>
-<div class="row tabs" role="group" aria-label="Фильтр поручений"><button data-tab="board" aria-pressed="true">Доска</button><button data-tab="mine" aria-pressed="false">Мне</button><button data-tab="done" aria-pressed="false">Выполнено</button></div>
+<div class="row tabs" role="group" aria-label="Фильтр поручений"><button data-tab="board" aria-pressed="true">Доска</button><button data-tab="mine" aria-pressed="false">Мои задачи</button><button data-tab="done" aria-pressed="false">Выполнено</button></div>
 <p id="tab-hint" class="ui-hint"></p><div id="tasks"></div>
-</section></div></div></main><script type="module" src="./rooms.js?v=4"></script></html>
+</section></div></div></main><script type="module" src="./rooms.js?v=5"></script></html>
