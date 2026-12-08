@@ -7,8 +7,13 @@ service cloud.firestore {
   function memberPath(r,u){return /databases/$(database)/documents/rooms/$(r)/members/$(u);}
   function userRoom(u,r){return /databases/$(database)/documents/users/$(u)/roomRefs/$(r);}
   function invitePath(r,i){return /databases/$(database)/documents/rooms/$(r)/invites/$(i);}
-  function member(r){return person() && exists(memberPath(r,me()));}
-  function owner(r){return person() && get(room(r)).data.owner == me();}
+  function admin(){return person() && get(/databases/$(database)/documents/platformAdmins/$(me())).data.active == true;}
+  function control(r){return /databases/$(database)/documents/roomControls/$(r);}
+  function ban(r,u){return /databases/$(database)/documents/rooms/$(r)/blocks/$(u);}
+  function member(r){
+   return person() && exists(memberPath(r,me())) && !exists(control(r)) && !exists(ban(r,me()));
+  }
+  function owner(r){return member(r) && get(room(r)).data.owner == me();}
   function str(s,n){return s is string && s.size() > 0 && s.size() <= n;}
   function fields(d,k){return d.keys().hasOnly(k) && d.keys().hasAll(k);}
   match /users/{user}/roomRefs/{r} {
@@ -18,16 +23,27 @@ service cloud.firestore {
     && request.resource.data.proof is string && request.resource.data.proof.size()<=48
     && existsAfter(memberPath(r,user));
   }
+  match /platformAdmins/{u} {
+   allow get: if person() && me()==u;
+  }
+  match /roomControls/{r} {
+   allow read: if admin();
+   allow create: if admin() && exists(room(r)) && fields(request.resource.data,['at'])
+    && request.resource.data.at==request.time;
+   allow delete: if admin();
+  }
   match /rooms/{r} {
-   allow get: if member(r);
+   allow list: if admin();
+   allow get: if member(r) || admin();
    allow create: if person() && fields(request.resource.data,['owner','name','createdAt'])
     && request.resource.data.owner==me() && str(request.resource.data.name,60)
     && request.resource.data.createdAt==request.time
     && existsAfter(memberPath(r,me()));
    match /members/{u} {
     function proof(){return getAfter(userRoom(u,r)).data.proof;}
-    allow read: if member(r);
+    allow read: if member(r) || admin();
     allow create: if person() && u==me() && existsAfter(room(r))
+     && !exists(control(r)) && !exists(ban(r,u))
      && fields(request.resource.data,['nick','joinedAt'])
      && str(request.resource.data.nick,30) && request.resource.data.joinedAt==request.time
      && getAfter(userRoom(u,r)).data.joinedAt==request.time
@@ -36,13 +52,20 @@ service cloud.firestore {
        && get(invitePath(r,proof())).data.expiry > request.time));
     allow delete: if member(r) && get(room(r)).data.owner!=u && me()==u;
    }
+   match /blocks/{u} {
+    allow read: if admin();
+    allow create: if admin() && exists(memberPath(r,u))
+     && get(room(r)).data.owner != u
+     && fields(request.resource.data,['at']) && request.resource.data.at==request.time;
+    allow delete: if admin();
+   }
    match /invites/{i} {
-    allow get,list: if owner(r);
+    allow get,list: if owner(r) || admin();
     allow create: if owner(r) && i.matches('^[0-9a-f]{48}$')
      && fields(request.resource.data,['expiry']) && request.resource.data.expiry is timestamp
      && request.resource.data.expiry>request.time
      && request.resource.data.expiry<request.time+duration.value(8,'d');
-    allow delete: if owner(r);
+    allow delete: if owner(r) || admin();
    }
    match /tasks/{t} {
     function canTake(){return resource.data.assignee=='' && resource.data.status=='open'

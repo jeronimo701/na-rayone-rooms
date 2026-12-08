@@ -96,9 +96,10 @@ async function start() {
  function session(user){
   generation++;unRefs();unMembers();streams.forEach(x=>x.stop());streams.clear();
   activeRooms.clear();selected='';roster=[];current=user?.emailVerified?user:null;
-  $('rooms').replaceChildren();$('room').hidden=true;
+  $('rooms').replaceChildren();$('room').hidden=true;$('admin-link').hidden=true;
   if(!current){loginState(user?'verify':'login');return;}
   loginState('app');listenRooms(current.uid,generation);
+  const epoch=generation;F.getDoc(F.doc(db,'platformAdmins',current.uid)).then(r=>{if(epoch===generation)$('admin-link').hidden=r.data()?.active!==true;}).catch(()=>{});
  }
  A.onAuthStateChanged(auth,session);
  function listenRooms(uid,version){
@@ -132,7 +133,7 @@ async function start() {
   unMembers=F.onSnapshot(members(id),s=>{
    if(selected!==id)return;
    roster=data(s).sort((a,b)=>a.nick.localeCompare(b.nick,'ru'));renderRoster();renderTasks();
-  },()=>message('Список участников недоступен.'));
+  },()=>{if(selected===id){roster=[];renderRoster();}});
   renderRoster();
  }
  function renderRoster(){
@@ -160,8 +161,12 @@ async function start() {
     state.loaded=true;
    }
    if(room.id===selected)renderTasks();
-  },()=>{
-   if(room.id===selected)message('Доска недоступна. Проверь подключение и права доступа.');
+  },error=>{
+   if(error.code==='permission-denied'){
+    streams.delete(room.id);activeRooms.delete(room.id);
+    if(selected===room.id){selectRoom(activeRooms.keys().next().value??'');message('Комната больше недоступна.')}
+    else drawRooms();
+   }else if(room.id===selected)message('Доска недоступна. Проверь подключение.');
   });
  }
  function renderTasks(){

@@ -1,6 +1,6 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
 <title>На районе · Комнаты</title><link rel="stylesheet" href="./rooms.css">
-<header><a href="./">◈ На районе</a><span>ЗАКРЫТЫЕ КОМНАТЫ</span><button id="logout" hidden>Выйти</button></header>
+<header><a href="./">◈ На районе</a><span>ЗАКРЫТЫЕ КОМНАТЫ</span><a href="./admin.html" id="admin-link" hidden>Админка</a><button id="logout" hidden>Выйти</button></header>
 <main><p id="message" role="status"></p>
 <section id="login" hidden><h1>Войти в комнаты</h1><p>Одна учётная запись на компьютере и телефоне. GitHub не нужен.</p>
 <form id="auth"><label>Почта<input name="email" type="email" autocomplete="email" required></label><label>Пароль<input name="pass" type="password" autocomplete="current-password" required minlength="6"></label>
@@ -13,4 +13,4 @@
 <section id="room" hidden><div class="row"><h2 id="room-name"></h2><button id="invite" type="button" hidden>Копировать приглашение</button><button id="revoke" type="button" hidden>Отозвать приглашения</button></div>
 <p id="connection"></p><form id="task"><label>Поручение<input name="title" required maxlength="90"></label><label>Что сделать<textarea name="note" maxlength="600"></textarea></label><label>Кому<select name="assignee"></select></label><button>Создать поручение</button></form>
 <div class="row tabs" role="group" aria-label="Фильтр поручений"><button data-tab="board" aria-pressed="true">Доска</button><button data-tab="mine" aria-pressed="false">Мне</button><button data-tab="done" aria-pressed="false">Выполнено</button></div>
-<div id="tasks"></div></section></div></main><script type="module" src="./rooms.js?v=2"></script></html>
+<div id="tasks"></div></section></div></main><script type="module" src="./rooms.js?v=3"></script></html>
