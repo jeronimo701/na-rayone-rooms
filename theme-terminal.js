@@ -12,8 +12,14 @@
     date:"M3 6h6l3 3 3-3h6v7l-9 8-9-8z M7 12h3l2-2 2 4 2-2h1"
   };
   const border="M4 2H2v4 M20 2h2v4 M4 22H2v-4 M20 22h2v-4";
-  const glyph=kind=>'<svg class="themed-glyph terminal-glyph" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path opacity=".60" d="'+border+'"/><path transform="translate(2.4 2.4) scale(.8)" d="'+(Object.hasOwn(picture,kind)?picture[kind]:picture.other)+'"/></svg>';
-  const heart='<svg class="heart-art" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="miter" aria-hidden="true"><path d="M3 6h6l3 3 3-3h6v7l-9 8-9-8z"/></svg>';
+  // Adjust the pictogram, never the outer reticle: both remain aligned in the marker.
+  const opticalShift={coffee:[.4,.4],shop:[-.8,-.4],pickup:[0,.8],other:[0,0],gift:[0,0],food:[0,-.8],home:[0,0],date:[0,-.8]};
+  const glyph=kind=>{
+    if(!Object.hasOwn(picture,kind))kind="other";
+    const [x,y]=opticalShift[kind];
+    return '<svg class="themed-glyph terminal-glyph" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path opacity=".60" d="'+border+'"/><path transform="translate('+(2.4+x)+' '+(2.4+y)+') scale(.8)" d="'+picture[kind]+'"/></svg>';
+  };
+  const heart='<svg class="terminal-heart" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 5h7l3 3 3-3h7v8L12 22 2 13z"/></svg>';
   const palette={paper:"#101d17",land:"#15241b",park:"#203528",water:"#0c1717",wet:"#284539",major:"#87b28b",road:"#50775b",casing:"#172d20",building:"#263e2b",name:"#d3f0c4",halo:"#101d17"};
   function modifyLayer(layer){
     const type=layer.type, id=layer.id, source=layer["source-layer"];

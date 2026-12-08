@@ -4,16 +4,16 @@
  const palette={paper:"#f7f8f6",land:"#f3f5f2",park:"#e0eee2",water:"#bfdfe9",major:"#c3cdd5",road:"#adbfc8",casing:"#bdcbd3",building:"#a7b8bf",name:"#34475a",halo:"#f7f8f6",wet:"#cce5de"};
  const symbols={
   coffee:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>',
-  shop:'<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M8 12h8"/>',
+  shop:'<rect x="5" y="5" width="24" height="24" rx="1"/><path d="M8 12h8"/>',
   pickup:'<path d="m12 3 9 9-9 9-9-9zm-3 9h6m-2.5-2.5L15 12l-2.5 2.5"/>',
-  other:'<path d="M12 3l9 16H3z"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/>',
+  other:'<path d="M12 4l9 16H3z"/><circle cx="12" cy="14.5" r="1" fill="currentColor" stroke="none"/>',
   gift:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM8 12h8m-4-4v8"/>',
   food:'<circle cx="12" cy="12" r="8"/><path d="M8 9v6m4-6v6m4-6v6"/>',
-  home:'<path d="m4 10 8-7 8 7v9H4zm6 9v-5h4v5"/>',
+  home:'<path d="m4 11 8-7 8 7v9H4zm6 9v-5h4v5"/>',
   date:'<ellipse cx="9" cy="12" rx="5.6" ry="5.6"/><ellipse cx="15" cy="12" rx="5.6" ry="5.6"/>'
  };
- const glyph=kind=>'<svg class="themed-glyph metro-glyph" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(Object.hasOwn(symbols,kind)?symbols[kind]:symbols.other)+'</svg>';
- const heart='<svg class="heart-art metro-heart" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M12 21 3.8 12.2a5.1 5.1 0 0 1 8.2-6 5.1 5.1 0 0 1 8.2 6z"/><path d="M9 10h6m-3-3v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+ const glyph=kind=>'<svg class="themed-glyph metro-glyph" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(Object.hasOwn(symbols,kind)?symbols[kind]:symbols.other)+'</svg>';
+ const heart='<svg class="heart-art metro-heart" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" d="M12 20l-7.6-7.5C.4 8.6 6.3 1.4 12 7c5.7-5.6 11.6 1.6 7.6 5.5z"/><path d="M9 11.5h6m-3-3v6" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>';
  const hide=layer=>{ layer.layout={...layer.layout,visibility:"none"}; };
  function modifyLayer(layer){
   const k=layer["source-layer"], {id,type}=layer, p=layer.paint??={};

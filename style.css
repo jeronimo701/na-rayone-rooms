@@ -476,3 +476,29 @@ dialog{color:var(--ink);background:#1e1b2b;width:min(480px,calc(100% - 28px));ma
 .nr-theme-note{top:64px}
 @media(max-width:760px){.nr-theme-note{top:85px}}
 body.android-shell .nr-theme-note{top:12px}
+
+/* Android v0.2.3 and older inject a sheen over the entire medallion. Move it
+   onto the pin face so the animated paint is clipped and the heart is separate. */
+:root[data-theme=zelda] body.android-shell #map .leaflet-marker-icon .map-medallion::after{
+  content:none;
+}
+:root[data-theme=zelda] body.android-shell #map .map-medallion .pin{
+  position:relative;isolation:isolate;overflow:hidden;
+}
+:root[data-theme=zelda] body.android-shell #map .map-medallion :is(.pin,.available-mission-pin)::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(90deg,transparent 30%,#fff5cd88 48%,transparent 66%) 50% 50%/160% 100% no-repeat;
+  animation:nr-zelda-face-glint 2.8s ease-in-out infinite;
+  animation-delay:var(--nr-zelda-phase,0ms);
+}
+:root[data-theme=zelda] body.android-shell #map .map-medallion .available-mission-pin::after{
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  background-image:linear-gradient(130deg,transparent 30%,#fff5cd88 48%,transparent 66%);
+}
+@keyframes nr-zelda-face-glint{
+  0%,100%{opacity:.18;background-position:15% 50%}
+  50%{opacity:.77;background-position:85% 50%}
+}
+@media(prefers-reduced-motion:reduce){
+  :root[data-theme=zelda] body.android-shell #map .map-medallion :is(.pin,.available-mission-pin)::after{content:none;animation:none}
+}

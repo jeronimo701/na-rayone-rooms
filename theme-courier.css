@@ -83,9 +83,28 @@
   content:"";position:absolute;bottom:-6px;left:calc(50% - 3px);width:6px;height:6px;
   background:#ffb780;border-right:1px solid #fff0d9;border-bottom:1px solid #fff0d9;transform:rotate(45deg);
 }
-:root[data-theme=courier] .pin.focused,:root[data-theme=courier] .pin.drafting{outline:2px solid #274349;outline-offset:3px}
-:root[data-theme=courier] .pin.drafting{outline-style:dashed}
+/* A selected waypoint is not necessarily keyboard-focused. Keep its treatment
+   inside the plate and reserve an outer outline for actual keyboard focus. */
+:root[data-theme=courier] .map-medallion .pin.focused{
+  outline:none;border-color:#fff8e9;box-shadow:inset 0 0 0 2px #bf663e,2px 3px 0 #29494b,0 3px 9px #29494bae;
+}
+:root[data-theme=courier] .pin.drafting{outline:2px dashed #274349;outline-offset:3px}
+:root[data-theme=courier] .mission-pin{-webkit-tap-highlight-color:transparent}
+:root[data-theme=courier] .mission-pin:focus:not(:focus-visible){outline:none}
 :root[data-theme=courier] .mission-pin:focus-visible{outline:2px solid #182a2e;outline-offset:3px}
+:root[data-theme=courier] .room-mission-focused .available-mission-pin::before{
+  box-shadow:inset 0 0 0 2px #bf663e,0 0 0 2px var(--quest-available-shadow),0 4px 9px #29494bae;
+}
+/* Animate only the artwork, never Leaflet’s translated marker or its tap area. */
+:root[data-theme=courier] :is(.map-medallion .pin:not(.drafting),.available-mission-pin)>svg{
+  animation:courier-dispatch 2.8s ease-in-out infinite;
+}
+:root[data-theme=courier] .available-mission-pin>svg{animation-duration:2.1s}
+@keyframes courier-dispatch{
+  0%,56%,100%{translate:0 0}
+  18%{translate:0 -4px}
+  34%{translate:0 1px}
+}
 :root[data-theme=courier] .edge-mission{
   border-radius:3px 3px 3px 10px!important;
   background:#2b464b;color:#ffcb9d;border-color:#ffe8ce;
@@ -106,6 +125,8 @@
 }
 :root[data-theme=courier] #editor[open]{border-radius:3px 3px 3px 12px;border-top:3px solid #ffb379}
 :root[data-theme=courier] .reward-hearts,:root[data-theme=courier] .pin-heart{color:#ffb379}
+:root[data-theme=courier] .pin-heart .heart-art{width:20px;height:20px}
+:root[data-theme=courier] .reward-hearts .heart-art{width:16px;height:16px}
 :root[data-theme=courier] .nr-stop-number{
   color:#22343a;background:#ffe1bd;border:1px solid #5b5146;
   min-width:1.55em;padding:.1em .22em;border-radius:2px;
@@ -119,7 +140,8 @@
   :root[data-theme=courier] .quest-preview strong{font-size:.87rem}
 }
 @media(prefers-reduced-motion:reduce){
-  :root[data-theme=courier] .nr-itinerary,:root[data-theme=courier] .mission-orbit{animation:none}
+  :root[data-theme=courier] .nr-itinerary,:root[data-theme=courier] .mission-orbit,
+  :root[data-theme=courier] :is(.map-medallion .pin:not(.drafting),.available-mission-pin)>svg{animation:none}
 }
 :root[data-theme=courier] .available-mission-pin::before{
   inset:1px;border-radius:4px 4px 4px 12px;
