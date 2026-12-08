@@ -8,3 +8,5 @@
 .room-quick-panel #room-quick-items{display:grid;gap:5px;max-height:44vh;overflow:auto}
 .room-quick-panel #room-quick-items a{border:1px solid var(--edge,#69576c);border-radius:6px}
 @media(max-width:650px){header:not(.bar) .room-quick-panel{left:0;right:auto}}
+.room-quick-panel [hidden]{display:none!important}
+.admin-map-link{display:inline-block;padding:.57rem .68rem;border:1px solid var(--edge,#69576c);border-radius:8px;color:var(--accent,#ffd8ed);text-decoration:none;font-weight:700;font-size:.87rem}

@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id), msg=s=>{$('status').textContent=s};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=F.getFirestore(app);
 const rows=F.collection(db,'rooms'),controls=F.collection(db,'roomControls');
 const b=(s,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=s;x.onclick=()=>run(fn,x);return x};
-let stop=()=>{},generation=0,rooms=[],blocked=new Set(),edit='';
+let stop=()=>{},generation=0,rooms=[],blocked=new Set(),myRooms=new Set(),edit='';
 const roomMeta=(r,n)=>F.collection(F.doc(rows,r),n);
 async function run(fn,button){
  if(button)button.disabled=true;
@@ -14,11 +14,11 @@ async function run(fn,button){
  finally{if(button)button.disabled=false;}
 }
 onAuthStateChanged(auth,user=>{
- const epoch=++generation;stop();rooms=[];blocked.clear();edit='';$('list').replaceChildren();$('panel').hidden=true;
+ const epoch=++generation;stop();rooms=[];blocked.clear();myRooms.clear();edit='';$('list').replaceChildren();$('panel').hidden=true;
  if(!user?.emailVerified){msg('Войди в комнаты и подтверди почту.');return;}
  const unsub=F.onSnapshot(F.doc(db,'platformAdmins',user.uid),s=>{
   if(epoch!==generation)return;
-  groups();groups=()=>{};rooms=[];blocked.clear();edit='';$('list').replaceChildren();$('panel').hidden=true;
+  groups();groups=()=>{};rooms=[];blocked.clear();myRooms.clear();edit='';$('list').replaceChildren();$('panel').hidden=true;
   if(s.data()?.active!==true){msg('Админка доступна только администратору проекта.');return;}
   $('panel').hidden=false;msg('Администратор проекта');
   const loadError=()=>{$('panel').hidden=true;msg('Доступ к админке потерян.');};
@@ -26,7 +26,15 @@ onAuthStateChanged(auth,user=>{
    rooms=v.docs.map(d=>({id:d.id,...d.data()}));render();
   },loadError);
   const c=F.onSnapshot(controls,v=>{blocked=new Set(v.docs.map(d=>d.id));render()},loadError);
-  groups=()=>{a();c()};
+  const my=F.onSnapshot(F.collection(db,'users',user.uid,'roomRefs'),async s=>{
+   const idSet=new Set(await Promise.all(s.docs.map(async r=>{
+    try{return (await F.getDoc(F.doc(db,'rooms',r.id,'members',user.uid))).exists()?r.id:'';}
+    catch{return '';}
+   })));
+   if(epoch!==generation)return;myRooms=idSet;render();
+  },()=>{});
+  groups=()=>{a();c();my()};
+
  },()=>msg('Не удалось проверить права доступа.'));
  let groups=()=>{};stop=()=>{unsub();groups()};
 });
@@ -44,6 +52,9 @@ function render(){
     await F.setDoc(ref,{at:F.serverTimestamp()});msg('Комната приостановлена.');
    }
   }));
+  if(myRooms.has(r.id)&&!blocked.has(r.id)){
+   const a=label('a','Открыть на карте');a.href='./rooms.html?v=5&room='+encodeURIComponent(r.id);a.className='admin-map-link';ops.append(a);
+  }
   ops.append(b('Участники',async()=>{if(edit===r.id){edit='';render();}else{edit=r.id;render();}}));
   ops.append(b('Отозвать ссылки',async()=>{
    if(!confirm('Отозвать приглашения комнаты «'+r.name+'»? Уже вступившие участники останутся.'))return;

@@ -1,4 +1,5 @@
 const menu=document.getElementById('room-quick-menu'),status=document.getElementById('room-quick-status'),items=document.getElementById('room-quick-items');
+const admin=document.getElementById('room-quick-admin'),signout=document.getElementById('room-quick-signout');
 let began=false;
 document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.open=false});
 menu.addEventListener('toggle',async()=>{
@@ -9,7 +10,9 @@ menu.addEventListener('toggle',async()=>{
   const [core,A,F]=await Promise.all(['app','auth','firestore'].map(n=>import('https://www.gstatic.com/firebasejs/11.10.0/firebase-'+n+'.js')));
   const app=core.initializeApp(firebaseConfig),auth=A.getAuth(app),db=F.getFirestore(app);let active=0;
   A.onAuthStateChanged(auth,async u=>{
-   const seq=++active;items.replaceChildren();
+   const seq=++active;items.replaceChildren();admin.hidden=true;signout.hidden=!u;
+   signout.onclick=async()=>{signout.disabled=true;try{await A.signOut(auth);status.textContent='Ты вышел из аккаунта. Обычная карта не изменилась.';}catch{status.textContent='Не удалось выйти. Попробуй ещё раз.';}finally{signout.disabled=false;}};
+   if(u?.emailVerified)F.getDoc(F.doc(db,'platformAdmins',u.uid)).then(s=>{if(active===seq)admin.hidden=s.data()?.active!==true;}).catch(()=>{});
    if(!u?.emailVerified){status.textContent='Войди, чтобы увидеть свои комнаты.';return;}
    try{
     const refs=await F.getDocs(F.collection(db,'users',u.uid,'roomRefs'));
