@@ -16,7 +16,10 @@
    const {id,type}=l,k=l["source-layer"],a=l.paint??={};
    if(type==="background")a["background-color"]=p.paper;
    if(type==="fill"){
-    if(k==="water"){a["fill-color"]=p.water;a["fill-outline-color"]=p.shore;}
+    if(id==="landcover_wetland"&&k==="landcover"){
+     delete a["fill-pattern"];a["fill-color"]=p.wood;a["fill-opacity"]=.59;
+    }
+    else if(k==="water"){a["fill-color"]=p.water;a["fill-outline-color"]=p.shore;}
     else if(k==="building"){a["fill-color"]=p.building;a["fill-outline-color"]=p.footprint;}
     else if(k==="park"||k==="landcover"||/pitch|cemetery|recreation/.test(id))a["fill-color"]=/wood|forest/.test(id)?p.wood:p.park;
     else if(k==="landuse")a["fill-color"]=p.land;

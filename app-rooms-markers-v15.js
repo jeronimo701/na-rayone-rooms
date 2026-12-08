@@ -319,7 +319,13 @@ function colourStyle(raw,t){
   const id=l.id, k=l["source-layer"], paint=l.paint||(l.paint={});
   if(l.type==="background")paint["background-color"]=p.paper;
   if(l.type==="fill"){
-   if(id==="water"||k==="water")paint["fill-color"]=p.water;
+   if(id==="landcover_wetland"&&k==="landcover"){
+    // Liberty's opaque yellow reed sprite masks the themed polygon underneath.
+    delete paint["fill-pattern"];
+    paint["fill-color"]=({vi:"#92b5aa",zelda:"#9fac87",vice:"#446771"})[t];
+    paint["fill-opacity"]=.59;
+   }
+   else if(id==="water"||k==="water")paint["fill-color"]=p.water;
    else if(k==="park"||k==="landcover"||/pitch|cemetery/.test(id))paint["fill-color"]=p.park;
    else if(k==="building")paint["fill-color"]=p.building;
    else if(k==="landuse")paint["fill-color"]=p.land;
