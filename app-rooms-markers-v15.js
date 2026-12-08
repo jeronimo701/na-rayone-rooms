@@ -1,5 +1,7 @@
 (async()=>{"use strict";
 const $=id=>document.getElementById(id), make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
+const EXTRA=Object.fromEntries(["courier","metro","terminal"].filter(k=>window.NRThemePresets?.[k]).map(k=>[k,window.NRThemePresets[k]]));
+const extraShapes=fn=>Object.entries(EXTRA).map(([k,p])=>'<g class="nr-glyph-shape nr-glyph-'+k+'">'+(fn(p)||'')+'</g>').join('');
 const C={coffee:["Кофе","☕","#ff91c2"],shop:["Покупки","◇","#ffcc88"],pickup:["Забрать / отвезти","↗","#98e7d4"],other:["Другое","✦","#c7bbff"],gift:["Подарок","◇","#ff9abd"],food:["Еда","⊙","#ffc479"],home:["Дом","⌂","#b8c8fa"],date:["Свидание","♡","#ff98ad"]};
 const ICON={coffee:'<path d="M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zm12 1h2a3 3 0 0 1 0 6h-2M3 21h15M8 3v2m4-2v2"/>',shop:'<path d="M5 8h14l2 13H3zM9 9V6a3 3 0 0 1 6 0v3"/>',pickup:'<path d="m3 7 9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4m-9 4v10m-5-16 9 4"/>',other:'<path d="m12 2 2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/>'};
 Object.assign(ICON,{gift:'<path d="M3 9h18v4H3zm2 4h14v8H5zm7-4v12m0-12C3 9 6 1 10 5l2 4c9 0 6-8 2-4z"/>',food:'<path d="M5 3v7m3-7v7m3-7v7M5 7h6M8 10v11m10 0V3c-3 2-4 5-4 8h4"/>',home:'<path d="m3 11 9-8 9 8M5 10v11h14V10m-9 11v-7h4v7"/>',date:'<path d="M12 20c-3-2-8-6-8-10a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 4-5 8-8 10Z"/>'});
@@ -23,8 +25,8 @@ const NEON={
  home:'m3 12 3-6h12l3 6M4 12v8h16v-8M9 20v-5h6v5M4 12h16',
  date:'M12 21 3 12a5 5 0 0 1 9-4 5 5 0 0 1 9 4zM6 12h3l2-2 2 4 2-2h3'
 };
-const glyph=k=>'<svg class="themed-glyph" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><g class="shape-vi">'+ICON[k]+'</g><path class="shape-zelda" d="'+RELIC[k]+'" fill="currentColor" fill-rule="evenodd" stroke="none"/><path class="shape-vice" d="'+NEON[k]+'"/></svg>';
-const heartGlyph='<svg class="heart-art" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path class="shape-vi" fill="currentColor" d="M12 21 3 12a5.4 5.4 0 0 1 9-5.7 5.4 5.4 0 0 1 9 5.7z"/><path class="shape-zelda" fill="currentColor" d="'+RELIC.date+'"/><path class="shape-vice" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M12 21 3 12a5 5 0 0 1 9-4 5 5 0 0 1 9 4z"/></svg>';
+const glyph=k=>'<svg class="themed-glyph" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><g class="shape-vi nr-glyph-legacy">'+ICON[k]+'</g><path class="shape-zelda" d="'+RELIC[k]+'" fill="currentColor" fill-rule="evenodd" stroke="none"/><path class="shape-vice" d="'+NEON[k]+'"/>'+extraShapes(p=>p.glyph?.(k))+'</svg>';
+const heartGlyph='<svg class="heart-art" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path class="shape-vi nr-glyph-legacy" fill="currentColor" d="M12 21 3 12a5.4 5.4 0 0 1 9-5.7 5.4 5.4 0 0 1 9 5.7z"/><path class="shape-zelda" fill="currentColor" d="'+RELIC.date+'"/><path class="shape-vice" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M12 21 3 12a5 5 0 0 1 9-4 5 5 0 0 1 9 4z"/>'+extraShapes(p=>p.heart||'<path fill="currentColor" d="M12 21 3 12a5 5 0 0 1 9-4 5 5 0 0 1 9 4z"/>')+'</svg>';
 const PRESETS=[
  ["ozon","Ozon","Зайти в Ozon","Забери заказ в пункте выдачи Ozon.","pickup",2],
  ["wb","Wildberries","Зайти в Wildberries","Забери заказ в пункте выдачи Wildberries.","pickup",2],
@@ -47,7 +49,7 @@ function hearts(n){
  const e=make("span","reward-hearts");e.setAttribute("aria-label","Сердечки: "+n);
  e.innerHTML='<span class="heart-plus" aria-hidden="true">+</span>'+heartGlyph.repeat(n);return e;
 }
-const THEMES={zelda:["Зельда","АТЛАС РАЙОНА"],vice:["Vice City","НОЧНОЙ РАЙОН"],vi:["GTA VI","КАРТА РАЙОНА"]};
+const THEMES={zelda:["Зельда","АТЛАС РАЙОНА"],vice:["Vice City","НОЧНОЙ РАЙОН"],vi:["GTA VI","КАРТА РАЙОНА"],...Object.fromEntries(Object.entries(EXTRA).map(([k,p])=>[k,[p.label,p.mapLabel]]))};
 const CENTER=[55.695017,37.662776], homeZoom=()=>matchMedia("(max-width: 760px)").matches?14:15, LIMIT=8, MAXCODE=6500, KEY="district-missions-v1";
 const field=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
 const uid=()=>globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)+Date.now().toString(36);
@@ -193,7 +195,7 @@ function setTheme(t,remember){
  $("theme-button").textContent="◈ "+THEMES[t][0];
  document.querySelector(".map-hud b").textContent=THEMES[t][1];
  document.querySelectorAll("[data-style]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.style===t)));
- if(remember&&map)styleMap(t);
+ if(remember&&map){styleMap(t);drawMap();}
  if(remember){write(KEY+":theme",t);window.dispatchEvent(new Event("room-theme-change"));}
 }
 setTheme(Object.hasOwn(THEMES,theme)?theme:"vi",false);
@@ -313,7 +315,7 @@ const MAP_PALETTES={
 };
 let vector=null,raster=null,styleRevision=0,styleRaw=null,startTimer=0;
 function colourStyle(raw,t){
- const spec=structuredClone(raw),p=MAP_PALETTES[t];
+ const spec=structuredClone(raw),p=EXTRA[t]?.palette||MAP_PALETTES[t]||MAP_PALETTES.vi;
  // OpenFreeMap supplies real vector layers; re-colour the layers independently.
  for(const l of spec.layers){
   const id=l.id, k=l["source-layer"], paint=l.paint||(l.paint={});
@@ -322,7 +324,7 @@ function colourStyle(raw,t){
    if(id==="landcover_wetland"&&k==="landcover"){
     // Liberty's opaque yellow reed sprite masks the themed polygon underneath.
     delete paint["fill-pattern"];
-    paint["fill-color"]=({vi:"#92b5aa",zelda:"#9fac87",vice:"#446771"})[t];
+    paint["fill-color"]=({vi:"#92b5aa",zelda:"#9fac87",vice:"#446771"})[t]||p.wet||p.park;
     paint["fill-opacity"]=.59;
    }
    else if(id==="water"||k==="water")paint["fill-color"]=p.water;
@@ -354,6 +356,7 @@ function colourStyle(raw,t){
    paint["text-color"]=p.name;paint["text-halo-color"]=p.halo;paint["text-halo-width"]=t==="vi"?1.75:1.4;
    if(["place","water_name","poi"].includes(k))l.layout["text-field"]=["coalesce",["get","name:ru"],["get","name"],["get","name:en"],""];
   }
+  EXTRA[t]?.modifyLayer?.(l);
  }
  return spec;
 }
@@ -396,7 +399,8 @@ async function styleMap(t){
  try{
   styleRaw??=fetch("https://tiles.openfreemap.org/styles/liberty",{signal:AbortSignal.timeout(6500)}).then(r=>{if(!r.ok)throw Error();return r.json()}).catch(e=>{styleRaw=null;throw e});
   const raw=await styleRaw;if(revision!==styleRevision)return;
-  const variant=mapSource==="classic"&&window.narClassicOsmStyle?window.narClassicOsmStyle(raw,t):colourStyle(raw,t);
+  const classic=mapSource==="classic"&&window.narClassicOsmStyle;
+  const variant=classic&&!EXTRA[t]?window.narClassicOsmStyle(raw,t):colourStyle(classic?window.narClassicOsmStyle(raw,"vi"):raw,t);
   if(vector){
    const v=vector.getMaplibreMap();clearTimeout(startTimer);
    v.setStyle(variant,{diff:false});
@@ -421,11 +425,44 @@ if(map){
  styleMap(theme);
 }else{$("map-error").hidden=false}
 function fit(){if(!map)return;const points=rows.filter(x=>x.point).map(x=>x.point);if(points.length===1)map.setView(points[0],15);else if(points.length)map.fitBounds(points,{padding:[48,48],maxZoom:16});else map.setView(CENTER,homeZoom())}
+const itinerary=map&&L.layerGroup().addTo(map), routeIndex=new Map();
+const routeTheme=()=>theme==="courier"||theme==="metro";
+const itineraryPrefs=Object.create(null);
+for(const k of ["courier","metro"])itineraryPrefs[k]=read(KEY+":itinerary:"+k,false)===true;
+function stopBadge(id){
+ const n=routeIndex.get(id);
+ return n?'<span class="nr-stop-number" aria-hidden="true">'+String(n).padStart(2,"0")+'</span>':"";
+}
+function drawItinerary(){
+ if(!itinerary)return;
+ itinerary.clearLayers();routeIndex.clear();
+ const room=document.body.classList.contains("room-active");
+ const points=(room?roomEdgeTasks.filter(t=>t.status!=="done"):rows.filter(t=>!done.has(t.id))).filter(t=>validPoint(t.point)).slice(0,30);
+ const note=$("nr-theme-note"),toggle=$("nr-itinerary-toggle"),info=$("nr-itinerary-info");
+ const allowed=routeTheme(), enabled=allowed&&itineraryPrefs[theme]&&points.length>=2;
+ note.hidden=!allowed;
+ toggle.disabled=points.length<2;toggle.setAttribute("aria-pressed",String(Boolean(enabled)));
+ toggle.textContent=enabled?"Скрыть порядок дел":"Показать порядок дел";
+ info.hidden=!allowed;
+ info.textContent=points.length<2?"Нужно хотя бы две точки":enabled?"Порядок доски · не навигация":"Линия показывает порядок на доске";
+ if(!enabled)return;
+ const path=points.map((r,i)=>{routeIndex.set(r.id,i+1);return r.point;});
+ const metro=theme==="metro",colors=metro?["#1b75aa","#985525","#546dad"]:["#e49654"];
+ L.polyline(path,{interactive:false,weight:metro?8:6,color:metro?"#fff":"#182c32",opacity:.78,className:"nr-itinerary"}).addTo(itinerary);
+ for(let i=1;i<path.length;i++){
+  L.polyline([path[i-1],path[i]],{interactive:false,weight:metro?4.5:2.5,color:colors[(i-1)%colors.length],opacity:.97,dashArray:metro?null:"7 6",className:"nr-itinerary"}).addTo(itinerary);
+ }
+}
+$("nr-itinerary-toggle")?.addEventListener("click",()=>{
+ if(!routeTheme())return;
+ itineraryPrefs[theme]=!itineraryPrefs[theme];write(KEY+":itinerary:"+theme,itineraryPrefs[theme]);
+ if(document.body.classList.contains("room-active"))window.dispatchEvent(new Event("room-theme-change"));else drawMap();
+});
 function pinIcon(r,cls){
  const reward=rewardOf(r.reward);
  const createdAt=!isShared&&cls!=="drafting"?personalCreated(r.createdAt):0;
  const badge=createdAt&&Date.now()-createdAt<PERSONAL_NEW_MS?'<b class="personal-mission-new" data-new-until="'+(createdAt+PERSONAL_NEW_MS)+'" aria-label="Новая миссия">NEW</b>':'';
- const markup='<span class="map-medallion"><svg class="mission-orbit" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="27" pathLength="100"/></svg><span class="pin '+cls+'" style="--pin:'+C[r.kind][2]+'">'+glyph(r.kind)+'</span>'+(reward?'<b class="pin-heart" aria-hidden="true">'+heartGlyph+'</b>':'')+badge+'</span>';
+ const markup='<span class="map-medallion"><svg class="mission-orbit" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="27" pathLength="100"/></svg><span class="pin '+cls+'" style="--pin:'+C[r.kind][2]+'">'+glyph(r.kind)+'</span>'+(reward?'<b class="pin-heart" aria-hidden="true">'+heartGlyph+'</b>':'')+badge+stopBadge(r.id)+'</span>';
  return L.divIcon({className:"mission-pin"+(cls==="drafting"?" pending-pin":""),html:markup,iconSize:[42,48],iconAnchor:[21,43],tooltipAnchor:[0,-20]});
 }
 function avatarContents(el,r){
@@ -451,6 +488,7 @@ function gratitude(sender){
 }
 function questPreview(r){
  const box=make("div","quest-preview"),head=make("header","quest-preview-head");
+ if(routeIndex.has(r.id))box.append(make("span","nr-stop-caption","Остановка "+String(routeIndex.get(r.id)).padStart(2,"0")));
  const badge=make("span","quest-preview-badge");badge.setAttribute("aria-hidden","true");avatarContents(badge,r);
  const copy=make("div","quest-preview-copy");
  copy.append(make("strong","",r.title||"Название миссии"));
@@ -546,7 +584,7 @@ function showPreview(pin,r,actions=null,close=null){
  previewPin=pin;
  pin.bindTooltip(box,{...previewPlacement(pin),permanent:true,interactive:!!actions,className:"quest-tooltip"+(actions?" room-action-tooltip":""),opacity:1}).openTooltip();
 }
-function drawMap(){if(!map)return;queueEdges();markers.clearLayers();
+function drawMap(){if(!map)return;drawItinerary();queueEdges();markers.clearLayers();
  for(const r of rows){if(!r.point)continue;
  const selected=r.id===focus;
  const pin=L.marker(r.point,{icon:pinIcon(r,selected?"focused":""),title:r.title}).addTo(markers);
@@ -577,7 +615,7 @@ function render(){
  $("list").replaceChildren();
  if(!rows.length){$("list").append(make("p","empty",invalid?"Ссылка повреждена или не поддерживается.":"Пока пусто. Добавь поручение или открой пример."));}
  for(const r of rows){
- const [label,sign,color]=C[r.kind],card=make("article","card"+(focus===r.id?" active":"")+(done.has(r.id)?" done":""));card.style.setProperty("--tag",color);
+ const [label,sign,color]=C[r.kind],card=make("article","card"+(focus===r.id?" active":"")+(done.has(r.id)?" done":""));card.style.setProperty("--tag",color);card.dataset.kind=r.kind;
  const open=action("",e=>{activate(r);if(!e.detail)document.querySelector(".card.active .card-open")?.focus({preventScroll:true})});
  open.className="card-open";open.setAttribute("aria-label","Показать миссию: "+r.title);const b=make("span","badge");b.innerHTML=glyph(r.kind);b.setAttribute("aria-hidden","true");
  const name=make("div");name.append(make("span","type",label),make("h3","",r.title));open.append(b,name);const header=make("div","mission-list-head"),clock=deadlineBadge(r,"clock");header.append(open);if(clock)header.append(clock);card.append(header);
@@ -924,8 +962,8 @@ window.roomMapHost={
  details(t){return {clock:deadlineBadge(t,"clock"),due:deadlineBadge(t,"due"),reward:rewardOf(t.reward)?hearts(t.reward):null};},
  closeRoomEditor(){if($("editor").open&&$("editor").classList.contains("room-editor"))$("editor").close();},
  pinFor(task,_unread,focused){
-  if(task.status!=="open")return pinIcon({kind:roomKind(task),reward:task.reward},focused?"focused":"");
-  const markup='<span class="map-medallion available-mission-medallion"><span class="available-mission-pin">'+availableMark+'</span>'+(rewardOf(task.reward)?'<b class="pin-heart" aria-hidden="true">'+heartGlyph+'</b>':'')+'</span>';
+  if(task.status!=="open")return pinIcon({id:task.id,kind:roomKind(task),reward:task.reward},focused?"focused":"");
+  const markup='<span class="map-medallion available-mission-medallion"><span class="available-mission-pin">'+availableMark+'</span>'+(rewardOf(task.reward)?'<b class="pin-heart" aria-hidden="true">'+heartGlyph+'</b>':'')+stopBadge(task.id)+'</span>';
   return L.divIcon({className:"mission-pin room-mission-open"+(focused?" room-mission-focused":""),html:markup,iconSize:[48,48],iconAnchor:[24,43],tooltipAnchor:[0,-21]});
  },
  glyphFor(task){return glyph(roomKind(task));},
@@ -941,12 +979,12 @@ window.roomMapHost={
 
  setActive(active){
   if(!map)return;
-  if(active){markers.remove();queueEdges();}
+  if(active){markers.remove();drawItinerary();queueEdges();}
   else{roomEdgeTasks=[];roomEdgeFocus="";markers.addTo(map);drawMap();}
  },
  setRoomEdges(tasks,selected){
   roomEdgeTasks=tasks.map(r=>({...r,edgeAlert:r.status==="open",kind:roomKind(r),room:true,edgeKey:"room-"+r.id}));
-  roomEdgeFocus=selected;queueEdges();
+  roomEdgeFocus=selected;drawItinerary();queueEdges();
  },
  travelRoom(point){if(map)travelTo(point);
  }

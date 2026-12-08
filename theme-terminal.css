@@ -1,0 +1,92 @@
+/* Original phosphor instrumentation; no global layout or font side effects. */
+.skin-card[data-style=terminal]{--s-land:#132b1c;--s-water:#132323;--s-road:#508856;--s-mark:#c6ffad;--s-plate:#142a1b}
+.skin-card[data-style=terminal] .swatch{border-radius:1px;background:
+ repeating-linear-gradient(0deg,#a8ff940d 0 1px,transparent 1px 5px),
+ linear-gradient(90deg,transparent 31%,#508856 31% 33%,transparent 33% 79%,#376c42 79% 81%,transparent 81%),
+ linear-gradient(0deg,#132b1c 19%,#406d48 19% 22%,#142a1b 22% 78%,#507957 78% 80%,#183025 80%)}
+.skin-card[data-style=terminal] .swatch i{border-radius:0;font:700 15px ui-monospace,monospace;box-shadow:0 0 12px #9efc8666}
+
+:root[data-theme=terminal]{
+ color-scheme:dark;
+ --bg:#111a15;--panel:#17271c;--edge:#56775c;--ink:#d7f0ca;--muted:#a4bea4;
+ --pink:#b7ef9d;--mint:#9ae3a0;--sun:#ffdc91;--header:#132119;--control:#203323;
+ --field:#111e16;--dial:#18291e;--accent-ink:#111f14;--accent:#b7ef9d;--text:#d7f0ca;
+ --terminal-line:#52765a;--terminal-deep:#101d16;--terminal-title:#d7ffbc;
+ --terminal-mono:ui-monospace,"Cascadia Mono",Consolas,"Liberation Mono",monospace;
+}
+:root[data-theme=terminal] .bar{border-bottom:3px double var(--terminal-line)}
+:root[data-theme=terminal] .brand .symbol{
+ background:var(--terminal-deep);color:var(--mint);border:1px solid var(--terminal-line);border-radius:2px;box-shadow:none;
+}
+:root[data-theme=terminal] :is(h1,h2,.brand>div){
+ font-family:var(--terminal-mono);font-weight:750;color:var(--terminal-title);letter-spacing:-.03em;
+}
+:root[data-theme=terminal] :is(.brand small,.eyebrow,.type,.map-hud,.list-head,.quest-from,.quest-to-footer,.quest-place,.mission-deadline,.deadline-due,.nr-theme-note){
+ font-family:var(--terminal-mono);letter-spacing:.045em;
+}
+:root[data-theme=terminal] .intro h1{font-size:clamp(1.75rem,4vw,2.7rem);overflow-wrap:anywhere;line-height:1.04}
+:root[data-theme=terminal] :is(.board,.world) {background-color:var(--terminal-deep)}
+:root[data-theme=terminal] .world #map{
+ background-color:#101d17;
+ background-image:linear-gradient(90deg,#94ef9214 1px,transparent 1px),linear-gradient(#94ef9214 1px,transparent 1px);
+ background-size:32px 32px;
+}
+:root[data-theme=terminal] .osm-tint{filter:grayscale(1) invert(.9) sepia(.49) hue-rotate(70deg) saturate(.72) brightness(.66) contrast(1.35)}
+:root[data-theme=terminal] .world .leaflet-control-attribution{background:#15251c;color:var(--muted)}
+:root[data-theme=terminal] .world .leaflet-control-attribution a{color:var(--mint)}
+:root[data-theme=terminal] :is(.map-hud, .card, .quest-preview, dialog,.room-quick-panel,.room-quick-menu>summary){
+ border:1px solid var(--terminal-line);border-radius:2px;color:var(--ink);
+ background-color:var(--panel);
+ box-shadow:inset 0 0 0 3px #101f14,0 4px 14px #09110c70;
+}
+:root[data-theme=terminal] :is(.board .card,.quest-preview){
+ border-left:3px solid #6fa970;
+ background-image:linear-gradient(150deg,#335a331d,transparent 42%);
+}
+:root[data-theme=terminal] :is(.quest-preview-head,.mission-list-head){padding-bottom:.55rem;border-bottom:1px dashed #52765a}
+:root[data-theme=terminal] .quest-preview{--quest-accent:#a6e093;--quest-bg:#16261a;--quest-ink:var(--ink)}
+:root[data-theme=terminal] :is(.quest-preview strong,.card h3){color:var(--terminal-title);font-family:var(--terminal-mono);overflow-wrap:anywhere}
+:root[data-theme=terminal] :is(.card.active,.quest-preview){border-color:#91bf82;border-left:3px solid #b0ec97}
+:root[data-theme=terminal] :is(.quest-from,.quest-gratitude,.quest-to,.quest-to-footer,.quest-place){color:var(--muted)}
+:root[data-theme=terminal] :is(button,input:not([type=checkbox]),select,textarea,.badge,.quest-preview-badge,.deadline-calendar,.mission-deadline){
+ border-radius:2px;
+}
+:root[data-theme=terminal] :is(.badge,.quest-preview-badge,.icon-symbol){
+ color:#b9f4ab;background:#203a28;border-color:#62946b;
+}
+:root[data-theme=terminal] button.accent{background:#b4ed9d;border-color:#c5f9ae;color:#132416}
+:root[data-theme=terminal] :is(button,a,summary,input,select,textarea):focus-visible{outline:2px solid #e8ffd7;outline-offset:3px}
+:root[data-theme=terminal] :is(.map-btn, .map-hud,.leaflet-bar a){
+ background-color:#1b3325;color:#d4f7bd;border-color:#63936a;
+}
+:root[data-theme=terminal] .live-dot{background:#ade68e;box-shadow:0 0 6px #9bf47a55;animation:none;border-radius:1px}
+:root[data-theme=terminal] .pin, :root[data-theme=terminal] .available-mission-pin{
+ border-radius:2px;background:#1a3323;color:#b8f5a1;border:1px solid #acec99;
+ box-shadow:inset 0 0 0 2px #15291b,0 0 0 2px #122219,0 2px 6px #06120ded;
+}
+:root[data-theme=terminal] .available-mission-pin{background:#c9f3a5;color:#192d21;border-color:#e1ffbf;box-shadow:0 0 0 2px #122219}
+:root[data-theme=terminal] :is(.pin.focused,.room-mission-focused .available-mission-pin){outline:2px dashed #e2ffbf;outline-offset:3px}
+:root[data-theme=terminal] :is(.map-medallion,.pin,.available-mission-pin,.edge-mission){animation:none}
+:root[data-theme=terminal] .edge-mission{
+ background:#1b3422;color:#d5f7c4;border-color:#88c580;border-radius:2px;box-shadow:none;
+}
+:root[data-theme=terminal] .edge-mission.room-edge-alert{color:#15271a;background:#c9f3a5;border-color:#e0ffcf}
+:root[data-theme=terminal] :is(.heart-art,.heart-plus,.pin-heart,.reward-hearts){color:#c1e49b}
+:root[data-theme=terminal] :is(.deadline-due,.mission-deadline,.deadline-readout){color:#ffdc91}
+:root[data-theme=terminal] .mission-deadline[data-phase="last-minute"]{
+ animation:none;border:2px dashed #ffdc91;color:#fff4bb;background:#382c1e;
+}
+:root[data-theme=terminal] .mission-deadline[data-phase="last-minute"] .deadline-attention{
+ display:inline;color:#fff2b0;font-weight:800;
+}
+:root[data-theme=terminal] .mission-deadline[data-phase="expired"]{border:2px solid #ffada0;color:#ffcec4;background:#3a2521;animation:none}
+:root[data-theme=terminal] .map-hud,
+:root[data-theme=terminal] #theme-picker .map-source{background-image:repeating-linear-gradient(0deg,#b2ed9e0a 0 1px,transparent 1px 5px)}
+:root[data-theme=terminal] .nr-theme-note{color:var(--mint);font-size:.76rem}
+@media(max-width:760px){
+ :root[data-theme=terminal] .quest-preview strong{font-size:clamp(.95rem,4vw,1.15rem)}
+ :root[data-theme=terminal] .quest-preview .quest-text{overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){
+ :root[data-theme=terminal] :is(.pin,.map-medallion,.edge-mission,.mission-deadline){animation:none!important;transition:none!important}
+}

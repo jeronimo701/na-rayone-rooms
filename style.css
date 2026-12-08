@@ -447,3 +447,32 @@ dialog{color:var(--ink);background:#1e1b2b;width:min(480px,calc(100% - 28px));ma
  #due-days .due-day{min-height:32px}
  .deadline-week{margin-top:5px}
 }
+
+/* The extra SVGs live alongside the classics, so open cards and draft controls
+   can switch theme without replacing their interactive DOM. */
+.nr-glyph-shape{display:none}
+:root[data-theme=courier] .nr-glyph-courier,
+:root[data-theme=metro] .nr-glyph-metro,
+:root[data-theme=terminal] .nr-glyph-terminal{display:inline}
+:root:is([data-theme=courier],[data-theme=metro],[data-theme=terminal]) .nr-glyph-legacy{display:none}
+#theme-picker{max-height:min(86dvh,820px);overflow:auto;overscroll-behavior:contain}
+@media(max-width:480px){#theme-picker .theme-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px}#theme-picker .swatch{height:45px}}
+.nr-theme-note[hidden]{display:none}
+.nr-theme-note{position:absolute;z-index:650;top:15px;right:12px;display:grid;gap:2px;justify-items:end;pointer-events:none;color:var(--ink,#fff);font:600 .75rem system-ui,sans-serif}
+.nr-theme-note button,.nr-theme-note span{background:var(--panel,#282239);padding:4px 8px;border:1px solid var(--edge,#756782);border-radius:8px;color:inherit}
+.nr-theme-note button{pointer-events:auto;min-height:40px}
+.nr-theme-note button[aria-pressed=true]{border:2px solid var(--accent,var(--pink,#fca9da))}
+.nr-theme-note span{opacity:.9}
+.nr-theme-note span[hidden]{display:none}
+.nr-stop-number{pointer-events:none;position:absolute;z-index:2;left:-9px;top:-8px;display:grid;place-items:center;min-width:24px;height:20px;padding:0 2px;box-sizing:border-box;font:750 11px/1 ui-monospace,monospace;color:#12242b;background:#ffb56f;border:1px solid #fff3;border-radius:4px;box-shadow:0 1px 5px #0007}
+:root[data-theme=metro] .nr-stop-number{background:#f8fafc;color:#163f59;border:1px solid #1e5277;border-radius:12px}
+.nr-itinerary{pointer-events:none}
+@media(max-width:760px){.nr-theme-note{top:9px;right:8px}.nr-theme-note button{font-size:.77rem;min-height:38px}}
+.nr-stop-caption{display:block;color:var(--accent,var(--pink,#f5ab90));font:700 .68rem ui-monospace,monospace;text-transform:uppercase;letter-spacing:.11em;margin:0 0 6px}
+:root[data-theme=courier] .osm-tint{filter:saturate(.38) contrast(.86) brightness(.77) hue-rotate(7deg)}
+:root[data-theme=metro] .osm-tint{filter:saturate(.53) contrast(.74) brightness(1.18)}
+:root[data-theme=terminal] .osm-tint{filter:grayscale(1) invert(1) sepia(1) saturate(2) hue-rotate(71deg) brightness(.65) contrast(1.05)}
+/* Keep the itinerary clear of the two regular map tools on web. */
+.nr-theme-note{top:64px}
+@media(max-width:760px){.nr-theme-note{top:85px}}
+body.android-shell .nr-theme-note{top:12px}

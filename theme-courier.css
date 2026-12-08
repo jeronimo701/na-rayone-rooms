@@ -1,0 +1,134 @@
+/* Courier: field equipment, order manifests and a paper navigation chart. */
+:root[data-theme=courier]{
+  color-scheme:dark;--bg:#16242a;--panel:#263b42;--edge:#4d6569;
+  --ink:#f4f3e7;--muted:#bccfce;--pink:#ffb379;--mint:#b6e2d5;
+  --sun:#ffd8a4;--header:#1d3036;--control:#304850;--field:#1b2e35;
+  --dial:#263b42;--accent-ink:#261b17;
+  --quest-available-face:#ffd1a0;--quest-available-ink:#2a2621;
+  --quest-available-rim:#fff2dc;--quest-available-shadow:#3b4e47;
+  --personal-new-bg:#edb178;--personal-new-fg:#2d241d;--personal-new-rim:#fff0d4;
+}
+.skin-card[data-style=courier]{
+  --s-land:#becfc7;--s-water:#7ca5af;--s-road:#faf5df;--s-mark:#3b2b24;--s-plate:#ffba81;
+}
+.skin-card[data-style=courier] .swatch{
+  background:
+    repeating-linear-gradient(90deg,transparent 0 16px,#58777125 16px 17px),
+    repeating-linear-gradient(0deg,transparent 0 16px,#58777125 16px 17px),
+    linear-gradient(28deg,transparent 31%,#f6efe0 32% 35%,transparent 36% 58%,#e0e9df 59% 61%,transparent 62%),
+    linear-gradient(106deg,#bdcec5 0 77%,#7ba3ad 78%);
+}
+.skin-card[data-style=courier] .swatch i{border-radius:3px 3px 3px 9px;border-color:#263e44;box-shadow:2px 3px 0 #29434974}
+:root[data-theme=courier] .bar{border-bottom:2px solid #6b837b}
+:root[data-theme=courier] .brand>div{font:800 1rem/1.1 'Arial',system-ui,sans-serif;letter-spacing:.18em}
+:root[data-theme=courier] .brand small{font-weight:700;letter-spacing:.17em}
+:root[data-theme=courier] .brand .symbol{
+  display:grid;place-items:center;min-width:36px;height:34px;
+  padding:0;border:1px solid #ffe3b7;border-radius:4px 4px 4px 10px;
+  font-size:0;background:#ffb379;box-shadow:inset 0 0 0 2px #c77e512f;
+}
+:root[data-theme=courier] .brand .symbol::after{
+  content:"";width:20px;height:12px;display:block;
+  background:linear-gradient(90deg,#3b2b24 0 12%,transparent 12% 23%,#3b2b24 23% 42%,transparent 42% 52%,#3b2b24 52% 64%,transparent 64% 79%,#3b2b24 79%);
+}
+:root[data-theme=courier] :is(.intro h1,#editor h2,#theme-picker h2){font:800 clamp(1.7rem,3.8vw,3rem)/1.07 system-ui,sans-serif;letter-spacing:-.04em}
+:root[data-theme=courier] .intro{
+  padding-bottom:18px;border-bottom:1px dashed #7e9a98;
+  background:linear-gradient(90deg,#8daea91c,transparent);
+}
+:root[data-theme=courier] .board{
+  background:linear-gradient(150deg,#1c3038 0%,#15252d 66%,#16272e 100%);
+}
+:root[data-theme=courier] .list-head{color:#d5e5de}
+:root[data-theme=courier] .card{
+  background:linear-gradient(100deg,#2c4349,#263b42 62%);
+  border:1px solid #557377;border-left:3px solid #ffbc89;border-radius:3px 3px 3px 11px;
+  box-shadow:0 6px 12px #0e1e2563;
+}
+:root[data-theme=courier] .card .type,:root[data-theme=courier] .card .badge{color:#ffd2a9}
+:root[data-theme=courier] .card .badge{
+  display:grid;place-items:center;width:34px;height:34px;flex:none;
+  background:#473b33;border:1px solid #edb58c;border-radius:3px 3px 3px 8px;
+}
+:root[data-theme=courier] .card.active{box-shadow:0 0 0 2px #ffb379,0 6px 15px #101c277f}
+:root[data-theme=courier] .card-ops{padding-top:8px;margin-top:8px;border-top:1px dashed #6f8887}
+:root[data-theme=courier] button:not(.skin-card):not(.link){border-radius:4px}
+:root[data-theme=courier] button:focus-visible,:root[data-theme=courier] a:focus-visible{outline-color:#a6f2e6}
+:root[data-theme=courier] .world{background:#a9bdb3}
+:root[data-theme=courier] .world #map{
+  background-color:#b9cdc5;
+  background-image:linear-gradient(90deg,transparent 31px,#5d887b34 32px),linear-gradient(0deg,transparent 31px,#5d887b34 32px);
+  background-size:32px 32px;
+}
+:root[data-theme=courier] .world::after{
+  content:"";pointer-events:none;position:absolute;inset:0;z-index:360;
+  background:repeating-linear-gradient(0deg,transparent 0 54px,#2a4e5018 54px 55px),
+             repeating-linear-gradient(90deg,transparent 0 54px,#2a4e5018 54px 55px);
+  box-shadow:inset 0 0 50px #19313b26;
+}
+:root[data-theme=courier] .leaflet-tile-pane{filter:grayscale(.45) sepia(.18) hue-rotate(103deg) brightness(.91) contrast(.96)}
+:root[data-theme=courier] .vector-map .leaflet-tile-pane{filter:none}
+:root[data-theme=courier] .map-hud{
+  color:#e7f2eb;background:#223941ec;border:1px solid #71948b;
+  border-radius:3px 3px 3px 9px;box-shadow:3px 3px 0 #263c4354;
+}
+:root[data-theme=courier] .map-hud b{font:800 .78rem/1.07 ui-monospace,monospace;letter-spacing:.12em}
+:root[data-theme=courier] .live-dot{height:9px;width:9px;border-radius:1px;background:#ffae73;box-shadow:none}
+:root[data-theme=courier] .map-medallion .pin{
+  position:relative;border-radius:4px 4px 4px 12px;
+  border:2px solid #fff0d9;background:#ffb780;color:#352820;
+  box-shadow:2px 3px 0 #29494b,0 3px 9px #29494bae;
+}
+:root[data-theme=courier] .map-medallion .pin::after{
+  content:"";position:absolute;bottom:-6px;left:calc(50% - 3px);width:6px;height:6px;
+  background:#ffb780;border-right:1px solid #fff0d9;border-bottom:1px solid #fff0d9;transform:rotate(45deg);
+}
+:root[data-theme=courier] .pin.focused,:root[data-theme=courier] .pin.drafting{outline:2px solid #274349;outline-offset:3px}
+:root[data-theme=courier] .pin.drafting{outline-style:dashed}
+:root[data-theme=courier] .mission-pin:focus-visible{outline:2px solid #182a2e;outline-offset:3px}
+:root[data-theme=courier] .edge-mission{
+  border-radius:3px 3px 3px 10px!important;
+  background:#2b464b;color:#ffcb9d;border-color:#ffe8ce;
+}
+:root[data-theme=courier] .edge-mission::after,:root[data-theme=courier] .edge-count{background:#ffbc89}
+:root[data-theme=courier] .world .quest-preview{
+  background:#21393fef;color:#f5f6ea;border:1px solid #abc4bd;
+  border-top:3px solid #ffad76;border-radius:3px 3px 3px 10px;
+  box-shadow:6px 7px 0 #142f3a5c,0 6px 14px #1838403b;
+}
+:root[data-theme=courier] .quest-preview strong{font:800 1.02rem/1.2 system-ui,sans-serif;color:#fff4e0;text-transform:none}
+:root[data-theme=courier] .quest-preview small,:root[data-theme=courier] .quest-preview .quest-text{color:#d5e6e1}
+:root[data-theme=courier] .quest-preview-badge{background:#ffd1a6;color:#30251d;border-radius:3px 3px 3px 8px}
+:root[data-theme=courier] :is(.quest-meta,.quest-text){border-top:1px dashed #94b5af85;padding-top:6px}
+:root[data-theme=courier] .quest-text::after{
+  content:"";display:block;width:52px;height:8px;margin:.65rem 0 0;
+  background:repeating-linear-gradient(90deg,#c8ded588 0 2px,transparent 2px 3px,#c8ded588 3px 6px,transparent 6px 8px);
+}
+:root[data-theme=courier] #editor[open]{border-radius:3px 3px 3px 12px;border-top:3px solid #ffb379}
+:root[data-theme=courier] .reward-hearts,:root[data-theme=courier] .pin-heart{color:#ffb379}
+:root[data-theme=courier] .nr-stop-number{
+  color:#22343a;background:#ffe1bd;border:1px solid #5b5146;
+  min-width:1.55em;padding:.1em .22em;border-radius:2px;
+  font:800 .73rem/1.12 ui-monospace,monospace;text-align:center;
+}
+:root[data-theme=courier] .nr-itinerary{stroke:#ad421e;stroke-linecap:round;filter:drop-shadow(0 1px 1px #fff3da)}
+:root[data-theme=courier] .nr-theme-note{color:#dbf0e9;background:#2c474c;border:1px dashed #7baba2}
+@media(max-width:540px){
+  :root[data-theme=courier] .map-hud{padding:7px 8px;gap:6px}
+  :root[data-theme=courier] .map-hud b{font-size:.68rem}
+  :root[data-theme=courier] .quest-preview strong{font-size:.87rem}
+}
+@media(prefers-reduced-motion:reduce){
+  :root[data-theme=courier] .nr-itinerary,:root[data-theme=courier] .mission-orbit{animation:none}
+}
+:root[data-theme=courier] .available-mission-pin::before{
+  inset:1px;border-radius:4px 4px 4px 12px;
+}
+:root[data-theme=courier] .edge-mission.room-edge-alert{color:#2e2821;background:#ffd1a0;border-color:#fff2dc}
+:root[data-theme=courier] .fixed-mission-preview{border-radius:3px 3px 3px 11px}
+:root[data-theme=courier] .mission-deadline{
+  --timer-ink:#ffe1b9;--timer-line:#bb9875;--timer-bg:#6e533a56;
+  --timer-hot:#ffe0cc;--timer-hot-border:#e99b74;--timer-hot-bg:#704433;
+}
+:root[data-theme=courier] .deadline-due{color:#ffdbad}
+:root[data-theme=courier] #toast{color:#eaf1e9;background:#233940;border-color:#a6c4b8}
