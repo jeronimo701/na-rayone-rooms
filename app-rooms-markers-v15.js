@@ -351,13 +351,15 @@ function colourStyle(raw,t){
  }
  return spec;
 }
-let mapSource=read(KEY+":map-source","ofm")==="osm"?"osm":"ofm";
+const MAP_SOURCES=new Set(["ofm","classic","osm"]);
+const savedMapSource=read(KEY+":map-source","ofm");
+let mapSource=MAP_SOURCES.has(savedMapSource)?savedMapSource:"ofm";
 let tileTimer=0;
 const showMapError=message=>{$("map-error").textContent=message;$("map-error").hidden=!message;};
 const syncMapSource=()=>document.querySelectorAll("[data-map-source]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mapSource===mapSource)));
 syncMapSource();
 document.querySelectorAll("[data-map-source]").forEach(b=>b.onclick=()=>{
- const next=b.dataset.mapSource;if(next===mapSource)return;
+ const next=b.dataset.mapSource;if(!MAP_SOURCES.has(next)||next===mapSource)return;
  mapSource=next;write(KEY+":map-source",next);syncMapSource();if(map)styleMap(theme);
 });
 function clearBasemap(){
@@ -387,7 +389,8 @@ async function styleMap(t){
  if(!L.maplibreGL){unavailable();return}
  try{
   styleRaw??=fetch("https://tiles.openfreemap.org/styles/liberty",{signal:AbortSignal.timeout(6500)}).then(r=>{if(!r.ok)throw Error();return r.json()}).catch(e=>{styleRaw=null;throw e});
-  const variant=colourStyle(await styleRaw,t);if(revision!==styleRevision)return;
+  const raw=await styleRaw;if(revision!==styleRevision)return;
+  const variant=mapSource==="classic"&&window.narClassicOsmStyle?window.narClassicOsmStyle(raw,t):colourStyle(raw,t);
   if(vector){
    const v=vector.getMaplibreMap();clearTimeout(startTimer);
    v.setStyle(variant,{diff:false});

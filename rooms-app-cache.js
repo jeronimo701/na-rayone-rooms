@@ -1,8 +1,8 @@
 // Cache static, public files only. Auth, Firestore, tiles and requests with
 // credentials are not stored in this service worker.
-const PREFIX='nr-android-shell-', CACHE=PREFIX+'v16', ROOT=new URL('./',self.location.href);
+const PREFIX='nr-android-shell-', CACHE=PREFIX+'v17', ROOT=new URL('./',self.location.href);
 const ENTRY=new URL('rooms.html',ROOT).href;
-const local=['rooms.html','leaflet.css','leaflet.js','style.css?v=17','app-rooms-markers-v15.js?v=15',
+const local=['rooms.html','leaflet.css','leaflet.js','style.css?v=17','classic-osm-style.js?v=17','app-rooms-markers-v15.js?v=17',
  'room-menu.css?v=3','room-map-actions.css?v=10','room-selection.css?v=11','room-marker-contrast-v15.css?v=15','invite-link.js?v=8','firebase-config.js?v=2',
  'rooms-android-cache-v16.js?v=16','rooms-board-cache-v15.js?v=15'].map(x=>new URL(x,ROOT).href);
 const firebase=['app','auth','firestore'].map(x=>'https://www.gstatic.com/firebasejs/11.10.0/firebase-'+x+'.js');
@@ -13,6 +13,7 @@ const optional=new Map([
  ['https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.2/leaflet-maplibre-gl.js','sha384-ZKxYl00xGmiHEkJHDvj3R0VrT/0hEGlK7NgYMhDPLUuVREQxpqWuKMCysEH1vgNM']
 ]);
 const allowed=new Set([...core,...optional.keys()]);
+const localAllowed=new Set(local);
 const req=(url,integrity='',signal)=>new Request(url,{credentials:'omit',cache:'reload',mode:'cors',integrity,redirect:'error',signal});
 async function download(cache,url,integrity,limit){
  const controller=new AbortController(),timer=limit?setTimeout(()=>controller.abort(),limit):0;
@@ -26,7 +27,8 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(CACHE);await cache.addAll(core.map(x=>req(x)));
  // Don't install an older GitHub Pages entry still held by a CDN edge.
  const entry=await cache.match(ENTRY);
- if(!entry||!(await entry.text()).includes('rooms-android-cache-v16.js?v=16')){
+ const html=await entry?.text();
+ if(!html?.includes('classic-osm-style.js?v=17')||!html.includes('app-rooms-markers-v15.js?v=17')){
   await caches.delete(CACHE);throw Error('Android shell version mismatch');
  }
  // Optional MapLibre files mustn't delay the board indefinitely.
@@ -44,7 +46,8 @@ self.addEventListener('fetch',e=>{
   e.respondWith(caches.open(CACHE).then(c=>c.match(ENTRY)).then(r=>r??fetch(request)));
   return;
  }
- if(!allowed.has(url.href)||request.mode==='no-cors')return;
+ // Same-origin script/style tags can use no-cors; they still need the vetted cache.
+ if(!allowed.has(url.href)||(request.mode==='no-cors'&&!localAllowed.has(url.href)))return;
  e.respondWith((async()=>{
   const cache=await caches.open(CACHE),hit=await cache.match(url.href);
   if(hit)return hit;
