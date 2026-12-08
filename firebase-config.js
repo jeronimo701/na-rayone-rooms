@@ -1,3 +1,7 @@
-// Use the public config from Firebase Console → Project settings → Web app.
-// No service-account keys or passwords belong here.
-export const firebaseConfig = null;
+// Public Firebase Web SDK identifiers. Authorization is enforced by Firestore rules.
+export const firebaseConfig = {
+ apiKey: "AIzaSyCX8Dp7flFSLnDTxYjTqf8G_O7gPNAOf1I",
+ authDomain: "na-rayone-rooms.firebaseapp.com",
+ projectId: "na-rayone-rooms",
+ appId: "1:157261337216:web:22cb45ac3d65ecf05f4c65"
+};
