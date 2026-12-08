@@ -73,8 +73,12 @@ service cloud.firestore {
      p[0]>=-85 && p[0]<=85 && p[1]>=-180 && p[1]<=180;}
     function taskFields(d){
      return d.keys().hasAll(['title','note','author','assignee','status','createdAt'])
-      && d.keys().hasOnly(['title','note','author','assignee','status','createdAt','point'])
-      && (!d.keys().hasAny(['point']) || pointOK(d.point));
+      && d.keys().hasOnly(['title','note','author','assignee','status','createdAt','point','kind','reward','deadline','place'])
+      && (!d.keys().hasAny(['point']) || pointOK(d.point))
+      && (!('kind' in d) || d.kind in ['coffee','shop','pickup','other','gift','food','home','date'])
+      && (!('reward' in d) || (d.reward is int && d.reward>=0 && d.reward<=3))
+      && (!('deadline' in d) || (d.deadline is int && (d.deadline==0 || (d.deadline>=946684800000 && d.deadline<4102444800000))))
+      && (!('place' in d) || (d.place is string && d.place.size()<=70));
     }
     function canTake(){return resource.data.assignee=='' && resource.data.status=='open'
      && request.resource.data.assignee==me() && request.resource.data.status=='assigned'
@@ -89,7 +93,14 @@ service cloud.firestore {
      && ((request.resource.data.assignee=='' && request.resource.data.status=='open') ||
          (request.resource.data.assignee is string && request.resource.data.status=='assigned' &&
           exists(memberPath(r,request.resource.data.assignee))));
-    allow update: if member(r) && (canTake() || canComplete());
+    function canEditDetails(){
+     let d=request.resource.data;
+     return resource.data.author==me() && taskFields(d)
+      && d.diff(resource.data).affectedKeys().hasOnly(['title','note','point','kind','reward','deadline','place'])
+      && str(d.title,90) && d.note is string && d.note.size()<=600;
+    }
+    allow update: if member(r) && (canTake() || canComplete() || canEditDetails());
+    allow delete: if member(r) && resource.data.author==me();
    }
   }
  }
