@@ -1,4 +1,4 @@
-import {firebaseConfig} from './firebase-config.js';
+import {firebaseConfig} from './firebase-config.js?v=2';
 
 const $=id=>document.getElementById(id);
 const message=t=>{$('message').textContent=t};
