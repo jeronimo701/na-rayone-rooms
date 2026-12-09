@@ -8,21 +8,28 @@ const app=initializeApp(firebaseConfig),auth=getAuth(app),db=F.getFirestore(app)
 const rows=F.collection(db,'rooms'),controls=F.collection(db,'roomControls');
 const b=(s,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=s;x.onclick=()=>run(fn,x);return x};
 let stop=()=>{},generation=0,rooms=[],blocked=new Set(),edit='';
+const ratings=new Map();
 const roomMeta=(r,n)=>F.collection(F.doc(rows,r),n);
+function releaseRatings(keep=new Set()){
+ for(const [id,rating] of ratings){
+  if(keep.has(id))continue;
+  rating.stop();ratings.delete(id);
+ }
+}
 async function run(fn,button){
  if(button)button.disabled=true;
  try{await fn()}catch(e){msg(e.code==='permission-denied'?'Нет прав для этого действия.':'Не удалось выполнить действие. Попробуй ещё раз.')}
  finally{if(button)button.disabled=false;}
 }
 onAuthStateChanged(auth,user=>{
- const epoch=++generation;stop();rooms=[];blocked.clear();edit='';$('list').replaceChildren();$('panel').hidden=true;
+ const epoch=++generation;stop();releaseRatings();rooms=[];blocked.clear();edit='';$('list').replaceChildren();$('panel').hidden=true;
  if(!user?.emailVerified){msg('Войди в комнаты и подтверди почту.');return;}
  const unsub=F.onSnapshot(F.doc(db,'platformAdmins',user.uid),s=>{
   if(epoch!==generation)return;
-  groups();groups=()=>{};rooms=[];blocked.clear();edit='';$('list').replaceChildren();$('panel').hidden=true;
+  groups();groups=()=>{};releaseRatings();rooms=[];blocked.clear();edit='';$('list').replaceChildren();$('panel').hidden=true;
   if(s.data()?.active!==true){msg('Админка доступна только администратору проекта.');return;}
   $('panel').hidden=false;msg('Администратор проекта');
-  const loadError=()=>{$('panel').hidden=true;msg('Доступ к админке потерян.');};
+  const loadError=()=>{$('panel').hidden=true;releaseRatings();msg('Доступ к админке потерян.');};
   const a=F.onSnapshot(F.query(rows,F.orderBy('createdAt','desc'),F.limit(100)),v=>{
    rooms=v.docs.map(d=>({id:d.id,...d.data()}));render();
   },loadError);
@@ -34,8 +41,54 @@ onAuthStateChanged(auth,user=>{
 });
 $('search').oninput=render;
 function label(tag,s){const el=document.createElement(tag);el.textContent=s;return el;}
+function ratingControl(r){
+ const owner=auth.currentUser?.uid,ref=F.doc(roomMeta(r.id,'settings'),'rating');
+ let entry=ratings.get(r.id);
+ if(!entry){
+  entry={enabled:null,busy:false,error:false,paint:()=>{},stop:()=>{}};
+  ratings.set(r.id,entry);
+  const watch=()=>{
+   entry.stop();entry.error=false;entry.enabled=null;entry.paint();
+   entry.stop=F.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+    if(ratings.get(r.id)!==entry)return;
+    if(snap.metadata?.hasPendingWrites)return;
+    entry.enabled=snap.metadata?.fromCache?null:snap.data()?.enabled===true;
+    entry.error=false;entry.paint();
+   },()=>{
+    if(ratings.get(r.id)!==entry)return;
+    entry.enabled=null;entry.error=true;entry.paint();
+   });
+  };
+  entry.retry=watch;watch();
+ }
+ const button=b('',async()=>{
+  if(ratings.get(r.id)!==entry||owner!==auth.currentUser?.uid||$('panel').hidden)return;
+  if(entry.error){entry.retry();return;}
+  if(entry.busy||entry.enabled===null)return;
+  const desired=!entry.enabled;
+  entry.busy=true;entry.paint();
+  try{
+   await F.setDoc(ref,{enabled:desired});
+   if(ratings.get(r.id)!==entry)return;
+   msg(desired?'Рейтинг включён: '+r.name+'.':'Рейтинг выключен: '+r.name+'. Очки сохранены.');
+  }finally{entry.busy=false;entry.paint();}
+ });
+ entry.paint=()=>{
+  button.textContent=entry.error?'Рейтинг: повторить':entry.busy?'Рейтинг: сохраняю…':entry.enabled===null?'Рейтинг: проверяю…':entry.enabled?'Рейтинг: включён':'Рейтинг: выключен';
+  button.setAttribute('aria-label','Рейтинг комнаты «'+r.name+'»');
+  if(entry.enabled===null)button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(entry.enabled));
+  button.disabled=entry.busy||(!entry.error&&entry.enabled===null);
+ };
+ // This button owns its disabled state even if the global room list rerenders during a write.
+ const activate=button.onclick;
+ button.onclick=async()=>{try{await activate();}finally{entry.paint();}};
+ entry.paint();return button;
+}
 function render(){
  const term=$('search').value.trim().toLocaleLowerCase('ru'),list=$('list');list.replaceChildren();
+ if($('panel').hidden)return;
+ const mayRate=r=>r.owner===auth.currentUser?.uid&&!blocked.has(r.id);
+ releaseRatings(new Set(rooms.filter(mayRate).map(r=>r.id)));
  for(const r of rooms.filter(r=>!term||(r.name+' '+r.id).toLocaleLowerCase('ru').includes(term))){
   const card=document.createElement('article'),ops=document.createElement('div'),inviteBox=document.createElement('div');ops.className='row';inviteBox.className='invite-result';inviteBox.hidden=true;
   card.append(label('h3',r.name),label('small',(blocked.has(r.id)?'Приостановлена':'Активна')+' · '+r.id));
@@ -47,6 +100,7 @@ function render(){
    }
   }));
   ops.append(b('Настройки комнаты',async()=>{if(edit===r.id){edit='';render();}else{edit=r.id;render();}}));
+  if(mayRate(r))ops.append(ratingControl(r));
   if(r.owner===auth.currentUser?.uid&&!blocked.has(r.id))ops.append(b('Пригласить участника',async()=>{
    inviteBox.hidden=true;msg('Создаю приглашение…');
    const token=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');

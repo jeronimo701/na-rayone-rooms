@@ -5,7 +5,7 @@
 .world>#nr-room-leaders:not([data-hud-key]){position:absolute;z-index:660;right:12px;bottom:40px;padding-inline:14px;background:color-mix(in srgb,var(--control) 82%,transparent);backdrop-filter:blur(8px)}
 body.android-shell #nr-room-leaders-board{display:none!important}
 .nr-rating-settings{margin-block-start:12px;padding:8px 10px;border:1px solid var(--edge);border-radius:8px}
-.nr-rating-settings summary{font-weight:750;cursor:pointer}
+.nr-rating-settings h2{font-size:1rem;margin:0;font-weight:750}
 .nr-rating-settings .ui-hint{margin-block:7px;line-height:1.45}
 .nr-rating-settings .nr-rating-toggle{display:flex;align-items:center;gap:4px;min-height:44px;font-weight:750;margin:0}
 .nr-rating-toggle input{width:20px;height:20px;accent-color:var(--pink)}
@@ -23,3 +23,43 @@ dialog.nr-rating-dialog{width:min(440px,calc(100vw - 22px));max-height:calc(100d
 .nr-rating-person{display:grid;gap:2px;overflow-wrap:anywhere}
 .nr-rating-points{color:var(--ink);font-variant-numeric:tabular-nums;padding-inline-end:2px}
 .nr-rating-close{min-height:44px;color:var(--ink)}
+
+/* Map, menu, title and podium all use the same theme-specific badge. */
+.nr-rating-button:not([hidden]),.nr-rating-title{display:inline-flex;align-items:center;justify-content:center;gap:.45em}
+.nr-rating-title{justify-content:flex-start}
+.nr-rating-insignia{display:inline-flex;flex:none;width:1.28em;height:1.28em;color:var(--rating-icon,var(--sun,#ffc67a));vertical-align:middle}
+.nr-rating-insignia>svg{display:none;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+:root:not([data-theme]) .nr-rating-insignia>[data-insignia=vi],
+:root[data-theme=vi] .nr-rating-insignia>[data-insignia=vi],
+:root[data-theme=vice] .nr-rating-insignia>[data-insignia=vice],
+:root[data-theme=zelda] .nr-rating-insignia>[data-insignia=zelda],
+:root[data-theme=courier] .nr-rating-insignia>[data-insignia=courier],
+:root[data-theme=metro] .nr-rating-insignia>[data-insignia=metro],
+:root[data-theme=terminal] .nr-rating-insignia>[data-insignia=terminal]{display:block}
+:root[data-theme=vice] .nr-rating-insignia{--rating-icon:#ff82e5}
+:root[data-theme=zelda] .nr-rating-insignia{--rating-icon:#f6cb73}
+:root[data-theme=courier] .nr-rating-insignia{--rating-icon:#f1ab66}
+:root[data-theme=metro] .nr-rating-insignia{--rating-icon:#81d1f6}
+:root[data-theme=terminal] .nr-rating-insignia{--rating-icon:#a4f6a0}
+.nr-rating-title .nr-rating-insignia{width:1.15em;height:1.15em}
+.nr-rating-rank[data-podium]{display:flex;align-items:center;justify-content:center;gap:3px}
+.nr-rating-rank .nr-rating-insignia{width:13px;height:13px}
+.nr-rating-rank[data-podium='2'] .nr-rating-insignia{opacity:.82}
+.nr-rating-rank[data-podium='3'] .nr-rating-insignia{opacity:.68}
+body.android-shell #nr-room-leaders[data-hud-key]:has(.nr-rating-insignia)::after{content:none!important}
+body.android-shell #nr-room-leaders[data-hud-key] .nr-rating-button-label{display:none}
+body.android-shell #nr-room-leaders[data-hud-key] .nr-rating-insignia{width:calc(29px * var(--hud-k,1));height:calc(29px * var(--hud-k,1))}
+.nr-rating-map-place[hidden]{display:none!important}
+.nr-rating-map-place{
+ position:absolute;inset:auto -3px -4px auto;pointer-events:none;
+ box-sizing:border-box;min-width:1.55em;height:1.55em;padding-inline:.18em;
+ display:grid;place-items:center;white-space:nowrap;border-radius:999px;
+ background:var(--rating-badge-bg,#f3bfd6);color:var(--rating-badge-ink,#261729);
+ border:1px solid currentColor;box-shadow:0 1px 5px #0007;
+ font:850 max(10px,calc(13px * var(--hud-k,1)))/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+:root[data-theme=vice] .nr-rating-map-place{--rating-badge-bg:#fb86db;--rating-badge-ink:#29182d}
+:root[data-theme=zelda] .nr-rating-map-place{--rating-badge-bg:#f6cb73;--rating-badge-ink:#352819}
+:root[data-theme=courier] .nr-rating-map-place{--rating-badge-bg:#f1ab66;--rating-badge-ink:#352211}
+:root[data-theme=metro] .nr-rating-map-place{--rating-badge-bg:#81d1f6;--rating-badge-ink:#163044}
+:root[data-theme=terminal] .nr-rating-map-place{--rating-badge-bg:#a4f6a0;--rating-badge-ink:#142e1b}
