@@ -455,6 +455,7 @@ async function start() {
   sendNativeV3({type:'session',nonce,uid:u.uid,refreshToken:u.refreshToken});
  });
  function session(user){
+  clearRoomNick();
   ratingUI.room(null,null);
   retention.setRoom('',null);
   const previousUid=current?.uid;
@@ -581,6 +582,7 @@ async function start() {
   updateRoomAlerts();
  }
  function selectRoom(id){
+  clearRoomNick();
   unMembers();editing=null;focusedMission='';if(id!==selected){window.roomMapHost?.closeRoomEditor();$('room-invite-result')?.replaceChildren();}selected=id;roomUnread.read(id);roster=streams.get(id)?.roster??[];resetTask();drawRooms();$('room').hidden=!id;
   if(inline){
    setInlineRoom(!!id);
@@ -604,7 +606,47 @@ async function start() {
   },()=>{if(selected===id){roster=[];renderRoster();}});
   renderRoster();
  }
+ const nickPanel=$('room-nick-panel'),nickForm=$('room-nick'),nickStatus=$('room-nick-status');
+ let nickContext;
+ function clearRoomNick(){
+  nickContext=null;nickPanel.open=false;nickPanel.hidden=true;nickForm.reset();nickStatus.textContent='';
+  nickForm.querySelector('button').disabled=false;
+ }
+ function renderRoomNick(){
+  const mine=selected&&current&&roster.find(m=>m.id===current.uid);
+  if(!mine){clearRoomNick();return;}
+  if(nickContext?.room!==selected||nickContext.uid!==current.uid){
+   clearRoomNick();nickContext={room:selected,uid:current.uid,value:mine.nick};
+   nickForm.elements.nick.value=mine.nick;
+  }else if(nickContext.value!==mine.nick){
+   if(nickForm.elements.nick.value===nickContext.value)nickForm.elements.nick.value=mine.nick;
+   nickContext.value=mine.nick;
+  }
+  $('room-nick-room').textContent='«'+activeRooms.get(selected).name+'»';
+  nickPanel.hidden=false;
+ }
+ nickForm.onsubmit=async e=>{
+  e.preventDefault();
+  const ctx=nickContext,b=nickForm.querySelector('button'),value=nickForm.elements.nick.value.trim();
+  if(!ctx||ctx.room!==selected||ctx.uid!==current?.uid||b.disabled)return;
+  if(!value||value.length>30){nickStatus.textContent='Введи ник от 1 до 30 символов.';return;}
+  if(value===ctx.value){nickForm.elements.nick.value=value;nickStatus.textContent='Этот ник уже используется у тебя в комнате.';return;}
+  b.disabled=true;nickStatus.textContent='Сохраняю…';
+  try{
+   const ref=F.doc(members(ctx.room),ctx.uid);
+   await F.runTransaction(db,async tx=>{
+    if(ctx!==nickContext)throw new Error('room changed');
+    const doc=await tx.get(ref);
+    if(ctx!==nickContext||!doc.exists())throw new Error('member changed');
+    tx.update(ref,{nick:value});
+   });
+   if(ctx===nickContext){nickForm.elements.nick.value=value;nickStatus.textContent='Ник в этой комнате изменён.';}
+  }catch(err){
+   if(ctx===nickContext)nickStatus.textContent=err.code==='permission-denied'?'Не удалось сохранить ник: нет доступа к изменению.':'Не удалось сохранить ник. Проверь подключение и попробуй снова.';
+  }finally{if(ctx===nickContext)b.disabled=false;}
+ };
  function renderRoster(){
+  renderRoomNick();
   ratingUI.roster(roster);
   const selectList=[$('task').elements.assignee,...(inline?[$('mission-form').elements.roomAssignee]:[])];
   for(const select of selectList){
