@@ -21,23 +21,37 @@ if(dialog&&guestButton){
  dialog.addEventListener('cancel',e=>{if(dialog.dataset.step!=='app')e.preventDefault();});
 }
 const message=t=>{$('message').textContent=t;if(inline)$('room-notice').textContent=t;};
+const authFeedback=(value,kind='info')=>{
+ const login=$('login'), verify=$('verify'), targets=[$('auth-feedback'),$('verify-feedback')];
+ const target=verify&&!verify.hidden?targets[1]:login&&!login.hidden?targets[0]:null;
+ targets.forEach(other=>{if(other&&other!==target)other.textContent='';});
+ if(!target){if(value)message(value);return;}
+ target.dataset.kind=kind;
+ target.textContent=value;
+ if(value&&kind==='error'){
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'nearest',inline:'nearest'});
+ }
+};
 const button=(label,fn)=>{
  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;
 };
-async function run(e,fn) {
+async function run(e,fn,feedback=message) {
  e?.preventDefault();
  const b=e?.submitter;
  if(b)b.disabled=true;
- try { message('');await fn(); }
+ try { message('');if(feedback!==message)feedback('');await fn(); }
  catch(err) {
   const explanations={'permission-denied':'Нет доступа. Проверь приглашение или обратись к владельцу комнаты.',
    'auth/email-already-in-use':'Эта почта уже используется. Войди или сбрось пароль.',
-   'auth/weak-password':'Попробуй более длинный пароль.',
+   'auth/weak-password':'Пароль слишком короткий. Введи не меньше 6 символов.',
+   'auth/invalid-email':'Проверь, правильно ли написан адрес почты.',
    'auth/too-many-requests':'Слишком много попыток. Попробуй позже.',
-   'auth/invalid-credential':'Проверь почту и пароль.',
+   'auth/invalid-credential':'Не удалось войти. Проверь почту и пароль. Если пароль не помнишь, нажми «Сбросить пароль».',
    'auth/network-request-failed':'Не удалось связаться с сервисом. Проверь подключение.',
    'unavailable':'Нет связи с базой. Попробуй ещё раз, когда появится сеть.'};
-  message(explanations[err.code]||(err.publicMessage??'Не получилось. Проверь подключение и попробуй ещё раз.'));
+  const code=['auth/wrong-password','auth/user-not-found','auth/invalid-login-credentials'].includes(err.code)?'auth/invalid-credential':err.code;
+  feedback(explanations[code]||(err.publicMessage??'Не получилось. Проверь подключение и попробуй ещё раз.'),'error');
  } finally {if(b)b.disabled=false;}
 }
 const publicError=publicMessage=>({publicMessage});
@@ -352,23 +366,57 @@ async function start() {
   }
  };
  const credentials=()=>$('auth').elements;
+ $('auth').addEventListener('invalid',e=>{
+  if(!$('auth-feedback'))return; // Old HTML may still be cached.
+  e.preventDefault();
+  const field=e.target;
+  const first=[credentials().email,credentials().pass].find(input=>!input.validity.valid);
+  if(field!==first)return;
+  authFeedback(field.name==='email'?'Введи корректный адрес почты.':'Введи пароль: не меньше 6 символов.','error');
+  field.focus();
+ },true);
  $('auth').onsubmit=e=>run(e,async()=>{
   const f=credentials(),mail=f.email.value.trim(),password=f.pass.value;
   if(e.submitter?.value==='register'){
    const {user}=await A.createUserWithEmailAndPassword(auth,mail,password);
-   await A.sendEmailVerification(user);message('Отправила ссылку для подтверждения.');
+   await A.sendEmailVerification(user);authFeedback('Отправила ссылку для подтверждения.');
   }else await A.signInWithEmailAndPassword(auth,mail,password);
   f.pass.value='';
- });
+ },authFeedback);
  $('reset').onclick=()=>run(null,async()=>{
   if(!credentials().email.reportValidity())return;
-  await A.sendPasswordResetEmail(auth,credentials().email.value.trim());message('Если учётная запись есть, письмо придёт на эту почту.');
+  await A.sendPasswordResetEmail(auth,credentials().email.value.trim());authFeedback('Если учётная запись есть, письмо придёт на эту почту.');
+ },authFeedback);
+ const verifyButtons=['resend','check','revise-credentials'].map($).filter(Boolean);
+ let verificationBusy=false;
+ async function verifyAction(fn){
+  const user=auth.currentUser;
+  if(!user||verificationBusy)return;
+  verificationBusy=true;
+  verifyButtons.forEach(b=>b.disabled=true);
+  try{await run(null,()=>fn(user),authFeedback);}
+  finally{verificationBusy=false;verifyButtons.forEach(b=>b.disabled=false);}
+ }
+ $('resend').onclick=()=>verifyAction(async user=>{
+  await A.sendEmailVerification(user);
+  authFeedback('Письмо отправлено. Проверь также папку «Спам».');
  });
- $('resend').onclick=()=>run(null,async()=>{await A.sendEmailVerification(auth.currentUser);message('Письмо отправлено. Проверь также папку «Спам».')});
- $('check').onclick=()=>run(null,async()=>{
-  await A.reload(auth.currentUser);
-  if(!auth.currentUser.emailVerified)throw publicError('Адрес пока не подтверждён.');
-  await auth.currentUser.getIdToken(true);session(auth.currentUser);
+ $('check').onclick=()=>verifyAction(async user=>{
+  await A.reload(user);
+  if(auth.currentUser!==user)return;
+  if(!user.emailVerified)throw publicError('Адрес пока не подтверждён.');
+  await user.getIdToken(true);
+  if(auth.currentUser===user)session(user);
+ });
+ if($('revise-credentials'))$('revise-credentials').onclick=()=>verifyAction(async user=>{
+  const mail=user.email??'';
+  await A.signOut(auth);
+  const f=credentials();
+  f.email.value=mail;
+  f.pass.value='';
+  loginState('login');
+  f.email.focus({preventScroll:true});
+  f.email.select();
  });
  $('logout').onclick=()=>run(null,()=>A.signOut(auth));
  function session(user){
@@ -381,7 +429,11 @@ async function start() {
    resetTask();setInlineRoom(false);drawRooms();
    if(!sharedEntry&&!current&&!guestSelected())manageRooms(true);
   }else{$('room-quick-menu').hidden=!current;resetTask();manageRooms(true);}
-  if(!current){loginState(user?'verify':'login');return;}
+  if(!current){
+   if($('verify-address'))$('verify-address').textContent=user?.email??'';
+   if(user)credentials().pass.value='';
+   loginState(user?'verify':'login');return;
+  }
   loginState('app');if(inline&&!startsManage&&dialog.open)dialog.close();listenRooms(current.uid,generation);
   const epoch=generation;F.getDoc(F.doc(db,'platformAdmins',current.uid)).then(r=>{if(epoch===generation)$('admin-link').hidden=r.data()?.active!==true;}).catch(()=>{});
  }
