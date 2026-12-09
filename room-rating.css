@@ -38,12 +38,12 @@ dialog.nr-rating-dialog{width:min(440px,calc(100vw - 22px));max-height:calc(100d
 :root[data-theme=terminal] .nr-rating-insignia>[data-insignia=terminal]{display:block}
 :root[data-theme=vice] .nr-rating-insignia{--rating-icon:#ff82e5}
 :root[data-theme=zelda] .nr-rating-insignia{--rating-icon:#f6cb73}
-/* Keep the map/menu badge legible over grass, sand and glass; leave the table unchanged. */
-:root[data-theme=zelda] .nr-rating-button .nr-rating-insignia{--rating-icon:#ffdf88}
-.nr-rating-button .nr-rating-insignia>[data-insignia=zelda] .nr-rating-icon-field{fill:#20251a;stroke:#e6c46f;stroke-width:1}
-.nr-rating-button .nr-rating-insignia>[data-insignia=zelda] path{fill:currentColor;stroke:none}
+/* A narrow outline keeps the original shapes legible on a busy map without a black tile. */
+.nr-rating-button .nr-rating-insignia>[data-insignia=zelda]{overflow:visible}
+.nr-rating-button .nr-rating-insignia>[data-insignia=zelda] .nr-rating-icon-outline{stroke:#171510;stroke-width:3.85}
 :root:not([data-theme]) .nr-rating-button .nr-rating-insignia,:root[data-theme=vi] .nr-rating-button .nr-rating-insignia{--rating-icon:#ff96c6}
 .nr-rating-button .nr-rating-insignia>[data-insignia=vi] path{stroke-width:2}
+.nr-rating-button .nr-rating-insignia>[data-insignia=vi] .nr-rating-icon-outline{stroke:#291025;stroke-width:3.9}
 :root[data-theme=courier] .nr-rating-insignia{--rating-icon:#f1ab66}
 :root[data-theme=metro] .nr-rating-insignia{--rating-icon:#81d1f6}
 :root[data-theme=terminal] .nr-rating-insignia{--rating-icon:#a4f6a0}

@@ -1,4 +1,5 @@
-import {createRoomRatingUI} from './room-rating-ui.js?v=29';
+import {createRoomUnread,renderRoomUnread} from './room-unread.js?v=1';
+import {createRoomRatingUI} from './room-rating-ui.js?v=30';
 import {prepareRatingWrite} from './room-rating.js?v=27';
 import {createRoomRetention} from './room-retention.js?v=20';
 import {displayInvite,invitationUrl} from './invite-link.js?v=8';
@@ -194,7 +195,13 @@ async function start() {
  }
  let editing=null,focusedMission='';
  let current=null,selected='',requestedRoom='',utab='board',activeRooms=new Map(),roster=[],unRefs=()=>{},unMembers=()=>{},generation=0;
- const streams=new Map();
+ const streams=new Map(),roomUnread=createRoomUnread();
+ const updateRoomAlerts=()=>renderRoomUnread(document,activeRooms.keys(),selected,roomUnread);
+ let notificationRooms=null;
+ // Only the intended native bridge, only server-confirmed membership, and no credentials.
+ window.__roomsNotificationRooms=()=>nativeV3()&&current&&notificationRooms
+  ? notificationRooms.map(pair=>pair.slice()) : null;
+
  let roomMap, pinLayer, ghost, draftPoint=null,fitOnLoad=false;
  if(inline){
   window.roomMapActions={
@@ -451,7 +458,7 @@ async function start() {
   ratingUI.room(null,null);
   retention.setRoom('',null);
   const previousUid=current?.uid;
-  generation++;unRefs();unMembers();streams.forEach(x=>x.stop?.());streams.clear();
+  generation++;unRefs();unMembers();streams.forEach(x=>x.stop?.());streams.clear();roomUnread.clear();notificationRooms=null;
   activeRooms.clear();selected='';requestedRoom=/^[a-zA-Z0-9]{20}$/.test(directRoom??'')?directRoom:'';roster=[];current=user?.emailVerified?user:null;
   $('rooms').replaceChildren();$('room').hidden=true;$('admin-link').hidden=true;
   if(inline){
@@ -531,13 +538,18 @@ async function start() {
    if(version!==generation||rev!==revision)return;
    activeRooms=new Map(docs.filter(Boolean).map(r=>[r.id,r]));
    if(!retry)deviceCache?.saveRooms(uid,[...activeRooms.values()]);
-   streams.forEach((x,id)=>{if(!activeRooms.has(id)){x.stop?.();streams.delete(id);}});
+   if(nativeV3()&&!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){
+    notificationRooms=retry?null:[...activeRooms.values()]
+     .filter(r=>roomId(r.id)&&typeof r.name==='string').slice(0,100).map(r=>[r.id,r.name.slice(0,60)]);
+   }
+
+   streams.forEach((x,id)=>{if(!activeRooms.has(id)){x.stop?.();streams.delete(id);roomUnread.drop(id);}});
    for(const [id,room] of activeRooms)if(!streams.get(id)?.stop)watchTasks(room);
    selectStartupRoom(uid);
    if(selected&&inline)setInlineRoomTitle();
   },error=>{
    if(deviceCache&&error.code==='permission-denied'&&version===generation){
-    deviceCache.clear();streams.forEach(x=>x.stop?.());streams.clear();activeRooms.clear();selectRoom('');
+    deviceCache.clear();streams.forEach(x=>x.stop?.());streams.clear();roomUnread.clear();notificationRooms=null;activeRooms.clear();selectRoom('');
    }
    message('Не удалось загрузить комнаты.');
   });
@@ -555,16 +567,21 @@ async function start() {
   const div=$('rooms'),menu=$('room-quick-items');div.replaceChildren();menu.replaceChildren();
   for(const [id,r] of activeRooms){
    const choose=()=>{$('room-quick-menu').open=false;if(id===selected)manageRooms(false);else selectRoom(id);};
-   for(const target of [div,menu]){const b=button(r.name,choose);b.setAttribute('aria-pressed',String(id===selected));target.append(b);}
+   for(const target of [div,menu]){
+    const b=button('',choose),label=document.createElement('span');
+    label.className='room-choice-name';label.textContent=r.name;
+    b.dataset.roomChoice=id;b.append(label);b.setAttribute('aria-pressed',String(id===selected));target.append(b);
+   }
   }
   if(inline){
    $('room-toggle').textContent=current?'Мои комнаты и приглашения':'Войти в комнаты';
    $('room-quick-status').textContent=current?(activeRooms.size?'Выбери доску':'Пока нет доступных комнат.'):'Войди, чтобы увидеть свои комнаты.';
   }
   if(!activeRooms.size){div.textContent='Пока нет комнат. Создай новую или открой приглашение.';if(!inline)menu.textContent='Пока нет комнат.';}
+  updateRoomAlerts();
  }
  function selectRoom(id){
-  unMembers();editing=null;focusedMission='';if(id!==selected){window.roomMapHost?.closeRoomEditor();$('room-invite-result')?.replaceChildren();}selected=id;roster=streams.get(id)?.roster??[];resetTask();drawRooms();$('room').hidden=!id;
+  unMembers();editing=null;focusedMission='';if(id!==selected){window.roomMapHost?.closeRoomEditor();$('room-invite-result')?.replaceChildren();}selected=id;roomUnread.read(id);roster=streams.get(id)?.roster??[];resetTask();drawRooms();$('room').hidden=!id;
   if(inline){
    setInlineRoom(!!id);
    if(id)manageRooms(false);
@@ -602,6 +619,7 @@ async function start() {
   state.stop=F.onSnapshot(q,{includeMetadataChanges:true},s=>{
    if(!current||streams.get(room.id)!==state)return;
    if(deviceCache&&state.cached&&s.metadata.fromCache){state.online=false;if(room.id===selected)renderConnection(state);return;}
+   if(roomUnread.accept(room.id,s,current.uid,room.id===selected))updateRoomAlerts();
    const rows=data(s),changed=JSON.stringify(state.rows)!==JSON.stringify(rows);
    state.rows=rows;state.online=!s.metadata.fromCache;state.pending=s.metadata.hasPendingWrites;state.cached=false;
    if(state.online&&room.id===selected){
@@ -628,7 +646,8 @@ async function start() {
    if(room.id===selected){if(changed)renderTasks();else renderConnection(state);cacheBoard();}
   },error=>{
    if(error.code==='permission-denied'){
-    deviceCache?.dropRoom(current?.uid,room.id);streams.delete(room.id);activeRooms.delete(room.id);
+    deviceCache?.dropRoom(current?.uid,room.id);streams.delete(room.id);activeRooms.delete(room.id);roomUnread.drop(room.id);
+    if(notificationRooms)notificationRooms=notificationRooms.filter(([id])=>id!==room.id);
     if(selected===room.id){if(inline)rememberBoard(current.uid,'local');selectRoom(inline?'':activeRooms.keys().next().value??'');message('Комната больше недоступна.')}
     else drawRooms();
    }else if(room.id===selected)message('Доска недоступна. Проверь подключение.');

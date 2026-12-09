@@ -13,7 +13,6 @@ const paths={
 };
 const buttonPaths={
  vi:'M8 3h8v6a4 4 0 0 1-8 0zM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-4 3h8',
- zelda:'M12 4l4 7H8zm-4.5 8 4 7h-8zm9 0 4 7h-8z',
 };
 function insignia(forButton=false){
  const box=el('span','nr-rating-insignia');box.setAttribute('aria-hidden','true');
@@ -21,12 +20,16 @@ function insignia(forButton=false){
  for(const [theme,d] of Object.entries(paths)){
   const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
   svg.dataset.insignia=theme;svg.setAttribute('viewBox','0 0 24 24');
-  if(forButton&&theme==='zelda'){
-   const field=document.createElementNS(ns,'rect');
-   for(const [key,value] of Object.entries({x:1,y:1,width:22,height:22,rx:4,class:'nr-rating-icon-field'}))field.setAttribute(key,value);
-   svg.append(field);
-  }
-  svg.setAttribute('focusable','false');path.setAttribute('d',(forButton&&buttonPaths[theme])||d);svg.append(path);box.append(svg);
+  const shape=(forButton&&buttonPaths[theme])||d;
+  path.setAttribute('d',shape);
+  if(forButton&&(theme==='zelda'||theme==='vi')){
+   const group=document.createElementNS(ns,'g');
+   const outline=document.createElementNS(ns,'path');
+   outline.setAttribute('d',shape);outline.setAttribute('class','nr-rating-icon-outline');
+   if(theme==='vi')group.setAttribute('transform','translate(12 12) scale(1.13) translate(-12 -12)');
+   group.append(outline,path);svg.append(group);
+  }else svg.append(path);
+  svg.setAttribute('focusable','false');box.append(svg);
  }
  return box;
 }

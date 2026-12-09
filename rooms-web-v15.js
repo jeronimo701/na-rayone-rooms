@@ -1,4 +1,5 @@
-import {createRoomRatingUI} from './room-rating-ui.js?v=29';
+import {createRoomUnread,renderRoomUnread} from './room-unread.js?v=1';
+import {createRoomRatingUI} from './room-rating-ui.js?v=30';
 import {prepareRatingWrite} from './room-rating.js?v=27';
 import {createRoomRetention} from './room-retention.js?v=20';
 import {displayInvite,invitationUrl} from './invite-link.js?v=8';
@@ -174,7 +175,8 @@ async function start() {
  }
  let editing=null,focusedMission='';
  let current=null,selected='',requestedRoom='',utab='board',activeRooms=new Map(),roster=[],unRefs=()=>{},unMembers=()=>{},generation=0;
- const streams=new Map();
+ const streams=new Map(),roomUnread=createRoomUnread();
+ const updateRoomAlerts=()=>renderRoomUnread(document,activeRooms.keys(),selected,roomUnread);
  let roomMap, pinLayer, ghost, draftPoint=null,fitOnLoad=false;
  if(inline){
   window.roomMapActions={
@@ -422,7 +424,7 @@ async function start() {
  function session(user){
   ratingUI.room(null,null);
   retention.setRoom('',null);
-  generation++;unRefs();unMembers();streams.forEach(x=>x.stop());streams.clear();
+  generation++;unRefs();unMembers();streams.forEach(x=>x.stop());streams.clear();roomUnread.clear();
   activeRooms.clear();selected='';requestedRoom=/^[a-zA-Z0-9]{20}$/.test(directRoom??'')?directRoom:'';roster=[];current=user?.emailVerified?user:null;
   $('rooms').replaceChildren();$('room').hidden=true;$('admin-link').hidden=true;
   if(inline){
@@ -462,7 +464,7 @@ async function start() {
    }));
    if(version!==generation||rev!==revision)return;
    activeRooms=new Map(docs.filter(Boolean).map(r=>[r.id,r]));
-   streams.forEach((x,id)=>{if(!activeRooms.has(id)){x.stop();streams.delete(id);}});
+   streams.forEach((x,id)=>{if(!activeRooms.has(id)){x.stop();streams.delete(id);roomUnread.drop(id);}});
    for(const [id,room] of activeRooms)if(!streams.has(id))watchTasks(room);
    const previous=readBoard(uid);
    const remembered=roomId(previous)&&activeRooms.has(previous)?previous:'';
@@ -477,16 +479,21 @@ async function start() {
   const div=$('rooms'),menu=$('room-quick-items');div.replaceChildren();menu.replaceChildren();
   for(const [id,r] of activeRooms){
    const choose=()=>{$('room-quick-menu').open=false;if(id===selected)manageRooms(false);else selectRoom(id);};
-   for(const target of [div,menu]){const b=button(r.name,choose);b.setAttribute('aria-pressed',String(id===selected));target.append(b);}
+   for(const target of [div,menu]){
+    const b=button('',choose),label=document.createElement('span');
+    label.className='room-choice-name';label.textContent=r.name;
+    b.dataset.roomChoice=id;b.append(label);b.setAttribute('aria-pressed',String(id===selected));target.append(b);
+   }
   }
   if(inline){
    $('room-toggle').textContent=current?'Мои комнаты и приглашения':'Войти в комнаты';
    $('room-quick-status').textContent=current?(activeRooms.size?'Выбери доску':'Пока нет доступных комнат.'):'Войди, чтобы увидеть свои комнаты.';
   }
   if(!activeRooms.size){div.textContent='Пока нет комнат. Создай новую или открой приглашение.';if(!inline)menu.textContent='Пока нет комнат.';}
+  updateRoomAlerts();
  }
  function selectRoom(id){
-  unMembers();editing=null;focusedMission='';if(id!==selected){window.roomMapHost?.closeRoomEditor();$('room-invite-result')?.replaceChildren();}selected=id;roster=[];resetTask();drawRooms();$('room').hidden=!id;
+  unMembers();editing=null;focusedMission='';if(id!==selected){window.roomMapHost?.closeRoomEditor();$('room-invite-result')?.replaceChildren();}selected=id;roomUnread.read(id);roster=[];resetTask();drawRooms();$('room').hidden=!id;
   if(inline){
    setInlineRoom(!!id);
    if(id)manageRooms(false);
@@ -522,7 +529,8 @@ async function start() {
   const state={rows:[],loaded:false,online:false,stop:null};streams.set(room.id,state);
   const q=F.query(tasks(room.id),F.orderBy('createdAt','desc'),F.limit(80));
   state.stop=F.onSnapshot(q,{includeMetadataChanges:true},s=>{
-   if(!current||!streams.has(room.id))return;
+   if(!current||streams.get(room.id)!==state)return;
+   if(roomUnread.accept(room.id,s,current.uid,room.id===selected))updateRoomAlerts();
    state.rows=data(s);state.online=!s.metadata.fromCache;
    if(state.online&&room.id===selected){
     for(const change of s.docChanges()){
@@ -546,7 +554,7 @@ async function start() {
    if(room.id===selected)renderTasks();
   },error=>{
    if(error.code==='permission-denied'){
-    streams.delete(room.id);activeRooms.delete(room.id);
+    streams.delete(room.id);activeRooms.delete(room.id);roomUnread.drop(room.id);
     if(selected===room.id){if(inline)rememberBoard(current.uid,'local');selectRoom(inline?'':activeRooms.keys().next().value??'');message('Комната больше недоступна.')}
     else drawRooms();
    }else if(room.id===selected)message('Доска недоступна. Проверь подключение.');

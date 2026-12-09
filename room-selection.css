@@ -16,3 +16,24 @@ body.room-active #edge-missions{display:block!important}
 .room-edge-alert .edge-symbol{font:inherit}
 :root[data-theme=zelda] .room-edge-alert{--edge-tone:#efbf6c!important}
 :root[data-theme=vice] .room-edge-alert{--edge-tone:#ff85c5!important}
+
+/* Unread rooms use the current palette without competing with marker icons. */
+.room-new-marker{
+ --room-alert-bg:#ffd0eb;--room-alert-ink:#251327;
+ display:inline-grid;place-items:center;flex:none;width:1.28rem;height:1.28rem;
+ box-sizing:border-box;border:1px solid currentColor;border-radius:999px;
+ background:var(--room-alert-bg);color:var(--room-alert-ink);
+ font:900 1rem/1 system-ui,sans-serif;text-shadow:none;
+ box-shadow:0 1px 5px #0008;white-space:nowrap;pointer-events:none;
+}
+.room-new-marker[hidden]{display:none!important}
+:root[data-theme=vice] .room-new-marker{--room-alert-bg:#ff8ad5;--room-alert-ink:#271331}
+:root[data-theme=zelda] .room-new-marker{--room-alert-bg:#f5cf77;--room-alert-ink:#251e11;border-radius:5px}
+:root[data-theme=courier] .room-new-marker{--room-alert-bg:#f7b371;--room-alert-ink:#291d12}
+:root[data-theme=metro] .room-new-marker{--room-alert-bg:#91d6f9;--room-alert-ink:#142a3e}
+:root[data-theme=terminal] .room-new-marker{--room-alert-bg:#a4f6a0;--room-alert-ink:#142e1b;border-radius:3px}
+.room-quick-menu>summary:has(>.room-new-marker:not([hidden])){grid-template-columns:minmax(0,1fr) auto auto}
+#room-quick-items button[data-room-choice],#rooms button[data-room-choice]{
+ display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-width:0;
+}
+button[data-room-choice] .room-choice-name{min-width:0;overflow-wrap:anywhere}
