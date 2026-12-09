@@ -1,3 +1,5 @@
+import {ratingGeneration} from './room-rating.js?v=28';
+import {ratingResetButton} from './room-rating-reset.js?v=1';
 import {displayInvite,invitationUrl} from './invite-link.js?v=8';
 import {firebaseConfig} from './firebase-config.js?v=2';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
@@ -45,7 +47,7 @@ function ratingControl(r){
  const owner=auth.currentUser?.uid,ref=F.doc(roomMeta(r.id,'settings'),'rating');
  let entry=ratings.get(r.id);
  if(!entry){
-  entry={enabled:null,busy:false,error:false,paint:()=>{},stop:()=>{}};
+  entry={enabled:null,generation:0,busy:false,error:false,paint:()=>{},stop:()=>{}};
   ratings.set(r.id,entry);
   const watch=()=>{
    entry.stop();entry.error=false;entry.enabled=null;entry.paint();
@@ -53,6 +55,7 @@ function ratingControl(r){
     if(ratings.get(r.id)!==entry)return;
     if(snap.metadata?.hasPendingWrites)return;
     entry.enabled=snap.metadata?.fromCache?null:snap.data()?.enabled===true;
+    entry.generation=ratingGeneration(snap.data());
     entry.error=false;entry.paint();
    },()=>{
     if(ratings.get(r.id)!==entry)return;
@@ -68,12 +71,18 @@ function ratingControl(r){
   const desired=!entry.enabled;
   entry.busy=true;entry.paint();
   try{
-   await F.setDoc(ref,{enabled:desired});
+   await F.setDoc(ref,{enabled:desired},{merge:true});
    if(ratings.get(r.id)!==entry)return;
    msg(desired?'Рейтинг включён: '+r.name+'.':'Рейтинг выключен: '+r.name+'. Очки сохранены.');
   }finally{entry.busy=false;entry.paint();}
  });
+ const reset=ratingResetButton({F,db,
+  readRoom:()=>ratings.get(r.id)===entry?{id:r.id,name:r.name,generation:entry.generation}:null,
+  canReset:()=>ratings.get(r.id)===entry&&owner===auth.currentUser?.uid&&!$('panel').hidden&&!blocked.has(r.id)&&entry.enabled!==null&&!entry.busy&&!entry.error,
+  setStatus:msg
+ });
  entry.paint=()=>{
+  reset.disabled=entry.busy||entry.error||entry.enabled===null;
   button.textContent=entry.error?'Рейтинг: повторить':entry.busy?'Рейтинг: сохраняю…':entry.enabled===null?'Рейтинг: проверяю…':entry.enabled?'Рейтинг: включён':'Рейтинг: выключен';
   button.setAttribute('aria-label','Рейтинг комнаты «'+r.name+'»');
   if(entry.enabled===null)button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(entry.enabled));
@@ -82,7 +91,7 @@ function ratingControl(r){
  // This button owns its disabled state even if the global room list rerenders during a write.
  const activate=button.onclick;
  button.onclick=async()=>{try{await activate();}finally{entry.paint();}};
- entry.paint();return button;
+ entry.paint();return [button,reset];
 }
 function render(){
  const term=$('search').value.trim().toLocaleLowerCase('ru'),list=$('list');list.replaceChildren();
@@ -100,7 +109,7 @@ function render(){
    }
   }));
   ops.append(b('Настройки комнаты',async()=>{if(edit===r.id){edit='';render();}else{edit=r.id;render();}}));
-  if(mayRate(r))ops.append(ratingControl(r));
+  if(mayRate(r))ops.append(...ratingControl(r));
   if(r.owner===auth.currentUser?.uid&&!blocked.has(r.id))ops.append(b('Пригласить участника',async()=>{
    inviteBox.hidden=true;msg('Создаю приглашение…');
    const token=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');

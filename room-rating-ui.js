@@ -1,3 +1,5 @@
+import {ratingGeneration,ratingScores} from './room-rating.js?v=28';
+import {ratingResetButton} from './room-rating-reset.js?v=1';
 const el=(tag,cls,label)=>{
  const n=document.createElement(tag);if(cls)n.className=cls;if(label)n.textContent=label;return n;
 };
@@ -53,7 +55,7 @@ export function createRoomRatingUI({F,db}){
  const label=el('label','nr-rating-toggle'),toggle=el('input');toggle.type='checkbox';
  label.append(toggle,document.createTextNode(' Включить рейтинг'));
  const settingState=el('p','ui-hint');settingState.setAttribute('role','status');
- setting.append(summary,label,settingState,rule);
+
  const rooms=$('rooms');if(rooms?.parentElement===settings)rooms.after(setting);else settings.prepend(setting);
  const panel=el('dialog','nr-rating-dialog');panel.id='nr-rating-dialog';
  panel.setAttribute('aria-labelledby','nr-rating-title');
@@ -64,9 +66,17 @@ export function createRoomRatingUI({F,db}){
  const close=el('button','nr-rating-close','Закрыть');close.type='button';close.autofocus=true;
  panel.append(h,sub,status,list,close);document.body.append(panel);
  let ctx=null,enabled=false,scores=[],people=[],roomStop=()=>{},scoreStop=null,revision=0,scoreGeneration=0,origin=null,owner=false,listing=false,scoreTimer,error='';
+ let roomGeneration=0,policyReady=false;
+ const reset=ratingResetButton({F,db,
+  readRoom:()=>ctx?{id:ctx.id,name:ctx.name,generation:roomGeneration,revision}:null,
+  canReset:room=>owner&&policyReady&&ctx?.id===room.id&&room.revision===revision,
+  setStatus:status=>{settingState.textContent=status;}
+ });
+ setting.append(summary,label,settingState,rule,reset);
+
  function gates(){
   for(const b of [boardBtn,mapBtn,menuBtn])b.hidden=!enabled;
-  toggle.checked=enabled;
+  toggle.checked=enabled;reset.disabled=!policyReady;
   if(!enabled&&panel.open)panel.close();
  }
  function ranking(){
@@ -110,7 +120,7 @@ export function createRoomRatingUI({F,db}){
   scoreTimer=setTimeout(()=>{
    if(stamp===scoreGeneration&&listing){error='Не удаётся связаться с сервером. Рейтинг обновится, когда вернётся связь.';draw();}
   },6000);
-  const scoreRef=F.collection(db,'rooms',ctx.id,'ratingScores');
+  const scoreRef=ratingScores(F,db,ctx.id,roomGeneration);
   const q=F.query(scoreRef,F.orderBy('points','desc'),F.limit(100));
   scoreStop=F.onSnapshot(q,{includeMetadataChanges:true},snap=>{
    if(stamp!==scoreGeneration)return;
@@ -146,7 +156,7 @@ export function createRoomRatingUI({F,db}){
   const stamp=revision,want=toggle.checked;
   toggle.disabled=true;settingState.textContent='Сохраняю…';
   try{
-   await F.setDoc(F.doc(db,'rooms',ctx.id,'settings','rating'),{enabled:want});
+   await F.setDoc(F.doc(db,'rooms',ctx.id,'settings','rating'),{enabled:want},{merge:true});
    if(stamp!==revision)return;
    settingState.textContent=want?'Рейтинг включён.':'Рейтинг выключен.';
   }catch{
@@ -157,18 +167,21 @@ export function createRoomRatingUI({F,db}){
  return {
   room(next,uid){
    if(next?.id===ctx?.id&&uid===ctx?.uid)return;
-   revision++;roomStop();roomStop=()=>{};people=[];enabled=false;stopScores();
+   revision++;roomStop();roomStop=()=>{};people=[];enabled=false;policyReady=false;roomGeneration=0;stopScores();
    ctx=next?{id:next.id,name:next.name,uid}:null;owner=!!ctx&&next.owner===uid;
    setting.hidden=true;toggle.disabled=true;settingState.textContent='';gates();
    if(!ctx)return;
    const stamp=revision;
    roomStop=F.onSnapshot(F.doc(db,'rooms',ctx.id,'settings','rating'),{includeMetadataChanges:true},snap=>{
-    if(stamp!==revision||snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)return;
-    enabled=snap.data()?.enabled===true;setting.hidden=!owner;toggle.disabled=false;gates();
+    if(stamp!==revision||snap.metadata?.hasPendingWrites)return;
+    if(snap.metadata?.fromCache){policyReady=false;reset.disabled=true;return;}
+    const policy=snap.data(),generation=ratingGeneration(policy);
+    if(roomGeneration!==generation){roomGeneration=generation;stopScores();}
+    enabled=policy?.enabled===true;policyReady=true;setting.hidden=!owner;toggle.disabled=false;gates();
     if(enabled&&!scoreStop)startScores();else if(!enabled)stopScores();
    },()=>{
     if(stamp!==revision)return;
-    setting.hidden=true;enabled=false;gates();stopScores();
+    setting.hidden=true;enabled=false;policyReady=false;gates();stopScores();
    });
   },
   roster(next){people=next;draw();}

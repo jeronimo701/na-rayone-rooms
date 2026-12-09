@@ -39,7 +39,6 @@ dialog.nr-rating-dialog{width:min(440px,calc(100vw - 22px));max-height:calc(100d
 :root[data-theme=vice] .nr-rating-insignia{--rating-icon:#ff82e5}
 :root[data-theme=zelda] .nr-rating-insignia{--rating-icon:#f6cb73}
 /* A narrow outline keeps the original shapes legible on a busy map without a black tile. */
-.nr-rating-button .nr-rating-insignia>[data-insignia=zelda]{overflow:visible}
 .nr-rating-button .nr-rating-insignia>[data-insignia=zelda] .nr-rating-icon-outline{stroke:#171510;stroke-width:3.85}
 :root:not([data-theme]) .nr-rating-button .nr-rating-insignia,:root[data-theme=vi] .nr-rating-button .nr-rating-insignia{--rating-icon:#ff96c6}
 .nr-rating-button .nr-rating-insignia>[data-insignia=vi] path{stroke-width:2}
@@ -69,3 +68,17 @@ body.android-shell #nr-room-leaders[data-hud-key] .nr-rating-insignia{width:calc
 :root[data-theme=courier] .nr-rating-map-place{--rating-badge-bg:#f1ab66;--rating-badge-ink:#352211}
 :root[data-theme=metro] .nr-rating-map-place{--rating-badge-bg:#81d1f6;--rating-badge-ink:#163044}
 :root[data-theme=terminal] .nr-rating-map-place{--rating-badge-bg:#a4f6a0;--rating-badge-ink:#142e1b}
+
+
+/* Destructive control is visually distinct; the confirmation focuses Cancel. */
+button.nr-rating-reset{color:#ffd9e2;background:#492634;border:1px solid #d2859c}
+.nr-rating-reset-dialog{
+ box-sizing:border-box;width:min(28rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);
+ padding:1rem 1.15rem;border:1px solid var(--edge,#d2859c);border-radius:12px;
+ background:var(--panel,#261c31);color:var(--ink,#fff4fa);
+}
+.nr-rating-reset-dialog::backdrop{background:#150a16ad}
+.nr-rating-reset-dialog h2{margin:0 0 .6rem;color:inherit;font-size:1.35rem}
+.nr-rating-reset-dialog p{line-height:1.5;overflow-wrap:anywhere}
+.nr-rating-reset-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.55rem;margin-top:.85rem}
+.nr-rating-reset-actions button{min-height:44px}
