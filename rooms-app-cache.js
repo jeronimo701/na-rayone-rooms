@@ -1,10 +1,10 @@
 // Cache static, public files only. Auth, Firestore, tiles and requests with
 // credentials are not stored in this service worker.
-const PREFIX='nr-android-shell-', CACHE=PREFIX+'v30', ROOT=new URL('./',self.location.href);
+const PREFIX='nr-android-shell-', CACHE=PREFIX+'v31', ROOT=new URL('./',self.location.href);
 const ENTRY=new URL('rooms.html',ROOT).href;
 const local=['rooms.html','leaflet.css','leaflet.js','style.css?v=24','classic-osm-style.js?v=24','app-rooms-markers-v15.js?v=29',
  'theme-courier.css?v=26','theme-courier.js?v=26','theme-metro.css?v=23','theme-metro.js?v=23','theme-terminal.css?v=24','theme-terminal.js?v=23','room-menu.css?v=3','room-map-actions.css?v=10','room-selection.css?v=11','room-marker-contrast-v15.css?v=15','invite-link.js?v=8','firebase-config.js?v=2',
- 'rooms-android-cache-v16.js?v=30','rooms-board-cache-v15.js?v=16','room-retention.js?v=20','room-rating.js?v=27','room-rating-ui.js?v=28','room-rating.css?v=28'].map(x=>new URL(x,ROOT).href);
+ 'rooms-android-cache-v16.js?v=31','rooms-board-cache-v15.js?v=16','room-retention.js?v=20','room-rating.js?v=27','room-rating-ui.js?v=29','room-rating.css?v=29'].map(x=>new URL(x,ROOT).href);
 const firebase=['app','auth','firestore'].map(x=>'https://www.gstatic.com/firebasejs/11.10.0/firebase-'+x+'.js');
 const core=[...local,...firebase];
 const optional=new Map([
@@ -28,7 +28,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  // Don't install an older GitHub Pages entry still held by a CDN edge.
  const entry=await cache.match(ENTRY);
  const html=await entry?.text();
- if(!html?.includes('classic-osm-style.js?v=24')||!html.includes('rooms-android-cache-v16.js?v=30')||!html.includes('app-rooms-markers-v15.js?v=29')||!html.includes('style.css?v=24')||!html.includes('theme-courier.css?v=26')||!html.includes('theme-metro.css?v=23')||!html.includes('theme-terminal.css?v=24')||!html.includes('room-rating.css?v=28')){
+ if(!html?.includes('classic-osm-style.js?v=24')||!html.includes('rooms-android-cache-v16.js?v=31')||!html.includes('app-rooms-markers-v15.js?v=29')||!html.includes('style.css?v=24')||!html.includes('theme-courier.css?v=26')||!html.includes('theme-metro.css?v=23')||!html.includes('theme-terminal.css?v=24')||!html.includes('room-rating.css?v=29')){
   await caches.delete(CACHE);throw Error('Android shell version mismatch');
  }
  // Optional MapLibre files mustn't delay the board indefinitely.

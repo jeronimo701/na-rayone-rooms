@@ -1,4 +1,4 @@
-import {createRoomRatingUI} from './room-rating-ui.js?v=28';
+import {createRoomRatingUI} from './room-rating-ui.js?v=29';
 import {prepareRatingWrite} from './room-rating.js?v=27';
 import {createRoomRetention} from './room-retention.js?v=20';
 import {displayInvite,invitationUrl} from './invite-link.js?v=8';

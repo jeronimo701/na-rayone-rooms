@@ -11,13 +11,22 @@ const paths={
  metro:'M4 19l7-7h9M11 12V6M4 19a1.5 1.5 0 1 0 0-.1M11 5a2 2 0 1 0 0-.1M11 12a2 2 0 1 0 0-.1M20 12a2 2 0 1 0 0-.1',
  terminal:'M7 3H3v4m14-4h4v4M3 17v4h4m14-4v4h-4M7 15l4-4-4-4m6 8h4',
 };
-function insignia(){
+const buttonPaths={
+ vi:'M8 3h8v6a4 4 0 0 1-8 0zM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-4 3h8',
+ zelda:'M12 4l4 7H8zm-4.5 8 4 7h-8zm9 0 4 7h-8z',
+};
+function insignia(forButton=false){
  const box=el('span','nr-rating-insignia');box.setAttribute('aria-hidden','true');
  const ns='http://www.w3.org/2000/svg';
  for(const [theme,d] of Object.entries(paths)){
   const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
   svg.dataset.insignia=theme;svg.setAttribute('viewBox','0 0 24 24');
-  svg.setAttribute('focusable','false');path.setAttribute('d',d);svg.append(path);box.append(svg);
+  if(forButton&&theme==='zelda'){
+   const field=document.createElementNS(ns,'rect');
+   for(const [key,value] of Object.entries({x:1,y:1,width:22,height:22,rx:4,class:'nr-rating-icon-field'}))field.setAttribute(key,value);
+   svg.append(field);
+  }
+  svg.setAttribute('focusable','false');path.setAttribute('d',(forButton&&buttonPaths[theme])||d);svg.append(path);box.append(svg);
  }
  return box;
 }
@@ -26,7 +35,7 @@ export function createRoomRatingUI({F,db}){
  if(!board||!map||!menu||!settings)return {room(){},roster(){}};
  const mk=(id)=>{
   const b=el('button','nr-rating-button');b.type='button';b.id=id;b.hidden=true;
-  b.append(insignia(),el('span','nr-rating-button-label','Лидеры'));
+  b.append(insignia(true),el('span','nr-rating-button-label','Лидеры'));
   b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-controls','nr-rating-dialog');
   return b;
  };
