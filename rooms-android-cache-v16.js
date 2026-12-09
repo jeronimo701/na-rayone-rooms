@@ -1,5 +1,5 @@
 import {createRoomUnread,renderRoomUnread} from './room-unread.js?v=1';
-import {createRoomRatingUI} from './room-rating-ui.js?v=31';
+import {createRoomRatingUI} from './room-rating-ui.js?v=32';
 import {prepareRatingWrite} from './room-rating.js?v=28';
 import {createRoomRetention} from './room-retention.js?v=20';
 import {displayInvite,invitationUrl} from './invite-link.js?v=8';
@@ -194,7 +194,7 @@ async function start() {
   });
  }
  let editing=null,focusedMission='';
- let current=null,selected='',requestedRoom='',utab='board',activeRooms=new Map(),roster=[],unRefs=()=>{},unMembers=()=>{},generation=0;
+ let current=null,selected='',requestedRoom='',utab='board',activeRooms=new Map(),roster=[],unRefs=()=>{},unMembers=()=>{},unRoomName=()=>{},generation=0;
  const streams=new Map(),roomUnread=createRoomUnread();
  const updateRoomAlerts=()=>renderRoomUnread(document,activeRooms.keys(),selected,roomUnread);
  let notificationRooms=null;
@@ -455,7 +455,7 @@ async function start() {
   sendNativeV3({type:'session',nonce,uid:u.uid,refreshToken:u.refreshToken});
  });
  function session(user){
-  clearRoomNick();
+  clearRoomNick();clearRoomRename();
   ratingUI.room(null,null);
   retention.setRoom('',null);
   const previousUid=current?.uid;
@@ -582,7 +582,7 @@ async function start() {
   updateRoomAlerts();
  }
  function selectRoom(id){
-  clearRoomNick();
+  clearRoomNick();clearRoomRename();
   unMembers();editing=null;focusedMission='';if(id!==selected){window.roomMapHost?.closeRoomEditor();$('room-invite-result')?.replaceChildren();}selected=id;roomUnread.read(id);roster=streams.get(id)?.roster??[];resetTask();drawRooms();$('room').hidden=!id;
   if(inline){
    setInlineRoom(!!id);
@@ -598,7 +598,7 @@ async function start() {
   else if(!inline)$('map-tip').textContent='Карта не загрузилась. Кнопка «+ Поручение» работает без неё.';
 
   const room=activeRooms.get(id);
-  $('room-name').textContent=room.name;$('invite').hidden=$('revoke').hidden=$('invite-hint').hidden=room.owner!==current.uid;
+  $('room-name').textContent=room.name;trackRoomName(room);$('invite').hidden=$('revoke').hidden=$('invite-hint').hidden=room.owner!==current.uid;
   renderTasks();
   unMembers=F.onSnapshot(members(id),{includeMetadataChanges:!!deviceCache},s=>{
    if(selected!==id||(deviceCache&&(s.metadata.fromCache||s.metadata.hasPendingWrites)))return;
@@ -606,6 +606,61 @@ async function start() {
   },()=>{if(selected===id){roster=[];renderRoster();}});
   renderRoster();
  }
+ const renamePanel=$('room-rename-panel'),renameForm=$('room-rename'),renameStatus=$('room-rename-status');
+ let renameContext=null;
+ function clearRoomRename(){
+  unRoomName();unRoomName=()=>{};renameContext=null;
+  renamePanel.hidden=true;renamePanel.open=false;renameForm.reset();renameStatus.textContent='';
+  renameForm.querySelector('button').disabled=false;
+ }
+ function showRoomName(r){
+  $('room-name').textContent=r.name;
+  if(inline){updateRoomButton(r.name);$('map-mode').textContent='КОМНАТА · '+r.name.toUpperCase();}
+  if(renameContext?.id===r.id){
+   const input=renameForm.elements.name;
+   if(input.value===renameContext.name)input.value=r.name;
+   renameContext.name=r.name;
+  }
+  ratingUI.room(r,current.uid);
+  if(roster.length)renderRoomNick();
+ }
+ function trackRoomName(r){
+  const uid=current.uid;
+  if(r.owner===uid){
+   renameContext={id:r.id,uid,name:r.name};
+   renameForm.elements.name.value=r.name;renamePanel.hidden=false;
+  }
+  unRoomName=F.onSnapshot(roomDoc(r.id),snap=>{
+   if(current?.uid!==uid||selected!==r.id||snap.metadata?.hasPendingWrites||!snap.exists())return;
+   const name=snap.data()?.name,cached=activeRooms.get(r.id);
+   if(!cached||typeof name!=='string'||name===cached.name)return;
+   cached.name=name;showRoomName(cached);drawRooms();
+  },()=>{});
+ }
+ renameForm.onsubmit=async e=>{
+  e.preventDefault();
+  const ctx=renameContext,input=renameForm.elements.name,b=renameForm.querySelector('button'),name=input.value.trim();
+  const matches=()=>ctx&&ctx===renameContext&&ctx.id===selected&&ctx.uid===current?.uid&&activeRooms.get(ctx.id)?.owner===ctx.uid;
+  if(!matches()||b.disabled)return;
+  if(!name||name.length>60){renameStatus.textContent='Введи название от 1 до 60 символов.';return;}
+  if(name===ctx.name){input.value=name;renameStatus.textContent='Так уже называется эта комната.';return;}
+  b.disabled=true;renameStatus.textContent='Сохраняю…';
+  try{
+   const ref=roomDoc(ctx.id),before=ctx.name;
+   await F.runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);
+    if(!matches()||!snap.exists()||snap.data().owner!==ctx.uid)throw Error('wrong room');
+    if(snap.data().name!==before)throw Error('stale name');
+    tx.update(ref,{name});
+   });
+   if(matches()){
+    const r=activeRooms.get(ctx.id);r.name=name;input.value=name;showRoomName(r);drawRooms();
+    renameStatus.textContent='Название комнаты сохранено.';
+   }
+  }catch(err){
+   if(matches())renameStatus.textContent=err.message==='stale name'?'Название уже изменилось. Проверь новое и попробуй снова.':err.code==='permission-denied'?'Переименовать может только владелец комнаты.':'Не удалось сохранить название. Проверь подключение.';
+  }finally{if(matches())b.disabled=false;}
+ };
  const nickPanel=$('room-nick-panel'),nickForm=$('room-nick'),nickStatus=$('room-nick-status');
  let nickContext;
  function clearRoomNick(){

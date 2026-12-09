@@ -86,6 +86,9 @@ service cloud.firestore {
     && request.resource.data.owner==me() && str(request.resource.data.name,60)
     && request.resource.data.createdAt==request.time
     && existsAfter(memberPath(r,me()));
+   allow update: if owner(r)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+    && str(request.resource.data.name,60) && request.resource.data.name.matches('.*[^\\s].*');
    match /members/{u} {
     function proof(){return getAfter(userRoom(u,r)).data.proof;}
     allow read: if member(r) || admin();

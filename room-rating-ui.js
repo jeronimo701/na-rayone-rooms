@@ -166,7 +166,7 @@ export function createRoomRatingUI({F,db}){
  });
  return {
   room(next,uid){
-   if(next?.id===ctx?.id&&uid===ctx?.uid)return;
+   if(next?.id===ctx?.id&&uid===ctx?.uid){if(ctx&&next.name!==ctx.name){ctx.name=next.name;draw();}return;}
    revision++;roomStop();roomStop=()=>{};people=[];enabled=false;policyReady=false;roomGeneration=0;stopScores();
    ctx=next?{id:next.id,name:next.name,uid}:null;owner=!!ctx&&next.owner===uid;
    setting.hidden=true;toggle.disabled=true;settingState.textContent='';gates();
