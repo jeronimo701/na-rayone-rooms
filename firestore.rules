@@ -17,6 +17,16 @@ service cloud.firestore {
   function sweepPath(r,u){return /databases/$(database)/documents/rooms/$(r)/retentionSweeps/$(u);}
   function ratingPath(r){return /databases/$(database)/documents/rooms/$(r)/settings/rating;}
   function scorePath(r,u){return /databases/$(database)/documents/rooms/$(r)/ratingScores/$(u);}
+  function seasonScorePath(r,g,u){return /databases/$(database)/documents/rooms/$(r)/ratingSeasons/$(g)/scores/$(u);}
+  function ratingGeneration(r){return exists(ratingPath(r)) ? get(ratingPath(r)).data.get('generation',0) : 0;}
+  function sameRatingSettings(r){
+   let after=getAfter(ratingPath(r)).data;
+   return after.enabled==true && after.get('generation',0)==ratingGeneration(r);
+  }
+  function liveScorePath(r,u){
+   let generation=ratingGeneration(r);
+   return generation==0 ? scorePath(r,u) : seasonScorePath(r,string(generation),u);
+  }
   function awardPath(r,t){return /databases/$(database)/documents/rooms/$(r)/ratingAwards/$(t);}
   function ratingEnabled(r){return exists(ratingPath(r)) && get(ratingPath(r)).data.enabled==true;}
   function ratingPoints(d){
@@ -31,8 +41,8 @@ service cloud.firestore {
    return awardEligible(d,u) && after.status=='done' && after.completedAt==request.time
      && after.diff(d).affectedKeys().hasOnly(['status','completedAt']);
   }
-  function scoreGrows(r,u,after,t,points){
-   let prior=exists(scorePath(r,u)) ? get(scorePath(r,u)).data : {'points': 0, 'completed': 0};
+  function scoreGrows(path,after,t,points){
+   let prior=exists(path) ? get(path).data : {'points': 0, 'completed': 0};
    return fields(after,['points','completed','lastTask'])
     && after.lastTask==t && after.points is int && after.completed is int
     && after.points==prior.points+points && after.completed==prior.completed+1;
@@ -113,19 +123,43 @@ service cloud.firestore {
    // Opt-in room setting; separate from platform moderation settings.
    match /settings/rating {
     allow get: if member(r);
-    allow create,update: if owner(r) && fields(request.resource.data,['enabled'])
-     && request.resource.data.enabled is bool;
+    function legacyPolicy(d){return fields(d,['enabled']) && d.enabled is bool;}
+    function seasonPolicy(d){
+     return fields(d,['enabled','generation','resetAt']) && d.enabled is bool
+      && d.generation is int && d.generation>=1 && d.generation<=1000000000
+      && d.resetAt is timestamp;
+    }
+    function firstReset(d){
+     return seasonPolicy(d) && d.generation==1 && d.enabled==false && d.resetAt==request.time;
+    }
+    function updatePolicy(d){
+     let before=resource.data;
+     let prev=before.get('generation',0);
+     return (prev==0 && legacyPolicy(d))
+      || (seasonPolicy(d) &&
+       ((prev>0 && d.generation==prev && d.resetAt==before.resetAt)
+        || (d.generation==prev+1 && d.enabled==before.enabled && d.resetAt==request.time)));
+    }
+    allow create: if owner(r) && (legacyPolicy(request.resource.data) || firstReset(request.resource.data));
+    allow update: if owner(r) && updatePolicy(request.resource.data);
+   }
+   function validRatingScore(r,u,path){
+    let after=request.resource.data;
+    let t=after.lastTask;
+    let award=getAfter(awardPath(r,t)).data;
+    return t is string && t.matches('^[A-Za-z0-9]{20}$') && !exists(awardPath(r,t))
+     && award.uid==u && award.at==request.time && scoreGrows(path,after,t,award.points);
    }
    match /ratingScores/{u} {
-    allow read: if member(r) && ratingEnabled(r);
-    function validScore(){
-     let after=request.resource.data;
-     let t=after.lastTask;
-     let award=getAfter(awardPath(r,t)).data;
-     return t is string && t.matches('^[A-Za-z0-9]{20}$') && !exists(awardPath(r,t))
-      && award.uid==u && award.at==request.time && scoreGrows(r,u,after,t,award.points);
-    }
-    allow create,update: if member(r) && me()==u && ratingEnabled(r) && validScore();
+    allow read: if member(r) && ratingEnabled(r) && ratingGeneration(r)==0;
+    allow create,update: if member(r) && me()==u && ratingEnabled(r) && ratingGeneration(r)==0
+     && sameRatingSettings(r) && validRatingScore(r,u,scorePath(r,u));
+   }
+   match /ratingSeasons/{g}/scores/{u} {
+    function currentSeason(){return ratingGeneration(r)>0 && g==string(ratingGeneration(r));}
+    allow read: if member(r) && ratingEnabled(r) && currentSeason();
+    allow create,update: if member(r) && me()==u && ratingEnabled(r) && currentSeason()
+     && sameRatingSettings(r) && validRatingScore(r,u,seasonScorePath(r,g,u));
    }
    // The proof survives mission retention, preventing awards for a reused ID.
    match /ratingAwards/{t} {
@@ -133,12 +167,13 @@ service cloud.firestore {
     function validAward(){
      let a=request.resource.data;
      let mission=get(taskPath(r,t)).data;
+     let path=liveScorePath(r,a.uid);
      return t.matches('^[A-Za-z0-9]{20}$') && fields(a,['uid','points','at'])
       && a.uid==me() && a.at==request.time && a.points==ratingPoints(mission)
       && ratingTransition(r,t,a.uid,mission)
-      && scoreGrows(r,a.uid,getAfter(scorePath(r,a.uid)).data,t,a.points);
+      && scoreGrows(path,getAfter(path).data,t,a.points);
     }
-    allow create: if member(r) && ratingEnabled(r) && validAward();
+    allow create: if member(r) && ratingEnabled(r) && sameRatingSettings(r) && validAward();
    }
    match /mutes/{u} {
     allow get: if admin() || (member(r) && me()==u);
