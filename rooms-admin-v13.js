@@ -1,3 +1,5 @@
+import {kickRoomMember} from './admin-room-kick.js?v=1';
+import {memberContact} from './room-member-contact.js?v=1';
 import {ratingGeneration} from './room-rating.js?v=28';
 import {ratingResetButton} from './room-rating-reset.js?v=1';
 import {displayInvite,invitationUrl} from './invite-link.js?v=8';
@@ -113,7 +115,7 @@ function render(){
   if(r.owner===auth.currentUser?.uid&&!blocked.has(r.id))ops.append(b('Пригласить участника',async()=>{
    inviteBox.hidden=true;msg('Создаю приглашение…');
    const token=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');
-   await F.setDoc(F.doc(roomMeta(r.id,'invites'),token),{expiry:F.Timestamp.fromMillis(Date.now()+7*864e5)});
+   await F.setDoc(F.doc(roomMeta(r.id,'invites'),token),{expiry:F.Timestamp.fromMillis(Date.now()+7*864e5),createdAt:F.serverTimestamp()});
    displayInvite(inviteBox,invitationUrl(r.id+'.'+token));msg('Приглашение готово.');
   }));
   ops.append(b('Отозвать ссылки',async()=>{
@@ -128,6 +130,8 @@ function render(){
    const ref=F.doc(roomMeta(r.id,'settings'),'missions');
    const [members,bans,mutes,settings]=await Promise.all([F.getDocs(roomMeta(r.id,'members')),F.getDocs(roomMeta(r.id,'blocks')),F.getDocs(roomMeta(r.id,'mutes')),F.getDoc(ref)]);
    if(!info.isConnected)return;
+   const who=auth.currentUser?.uid;
+   const canManagePrivate=who===r.owner&&!blocked.has(r.id);
    const bansById=new Set(bans.docs.map(d=>d.id)), mutedById=new Set(mutes.docs.map(d=>d.id));info.replaceChildren();
    const section=label('h4','Настройки комнаты'),limitLabel=label('label','Лимит активных миссий на человека'),input=document.createElement('input');
    input.type='number';input.min='1';input.max='100';input.step='1';input.required=true;input.value=settings.data()?.limit??5;
@@ -141,6 +145,23 @@ function render(){
     const row=document.createElement('div');row.className='row admin-member';
     const isOwner=m.id===r.owner,paused=bansById.has(m.id),muted=mutedById.has(m.id),name=m.data().nick;
     row.append(label('span',name+(isOwner?' · владелец':'')+(paused?' · заблокирован':'')+(muted?' · мьют':'')));
+    if(canManagePrivate){
+     const contact=label('small',isOwner?'Почта: '+(auth.currentUser.email||'не указана'):'Почта: проверяю…');
+     contact.className='admin-contact-address';row.append(contact);
+     if(!isOwner)F.getDocFromServer(memberContact(F,db,r.id,m.id)).then(snapshot=>{
+      if(!contact.isConnected||auth.currentUser?.uid!==who||$('panel').hidden)return;
+      contact.textContent='Почта: '+(snapshot.data()?.email||'участник не поделился');
+     }).catch(()=>{if(contact.isConnected)contact.textContent='Почта: не удалось проверить';});
+     if(!isOwner){
+      const kick=b('Исключить из комнаты',async()=>{
+       if(!row.isConnected||auth.currentUser?.uid!==who||$('panel').hidden)return;
+       if(!confirm('Исключить «'+name+'» из комнаты «'+r.name+'»? Его поручения останутся. Для повторного входа понадобится новое приглашение.'))return;
+       await kickRoomMember(F,db,r.id,m.id);
+       msg(name+' больше не состоит в этой комнате.');render();
+      });
+      kick.className='admin-kick-member';row.append(kick);
+     }
+    }
     row.append(b(muted?'Снять мьют':'Выдать мьют',async()=>{
      const mute=F.doc(roomMeta(r.id,'mutes'),m.id);
      if(muted)await F.deleteDoc(mute);
@@ -153,6 +174,14 @@ function render(){
      else if(confirm('Заблокировать «'+name+'» только в этой комнате?'))await F.setDoc(ref,{at:F.serverTimestamp()});
      else return;
      render();
+    }));
+    info.append(row);
+   }
+   const currentMembers=new Set(members.docs.map(m=>m.id));
+   for(const uid of bansById)if(!currentMembers.has(uid)){
+    const row=document.createElement('div');row.className='row admin-member';
+    row.append(label('span','Бывший участник · '+uid.slice(0,8)),b('Снять блокировку',async()=>{
+     await F.deleteDoc(F.doc(roomMeta(r.id,'blocks'),uid));msg('Блокировка снята. Для входа понадобится действительная ссылка.');render();
     }));
     info.append(row);
    }

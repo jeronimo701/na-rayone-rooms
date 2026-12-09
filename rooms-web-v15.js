@@ -1,3 +1,4 @@
+import {memberContact,setMemberContact} from './room-member-contact.js?v=1';
 import {createRoomUnread,renderRoomUnread} from './room-unread.js?v=1';
 import {createRoomRatingUI} from './room-rating-ui.js?v=32';
 import {prepareRatingWrite} from './room-rating.js?v=28';
@@ -174,7 +175,7 @@ async function start() {
   });
  }
  let editing=null,focusedMission='';
- let current=null,selected='',requestedRoom='',utab='board',activeRooms=new Map(),roster=[],unRefs=()=>{},unMembers=()=>{},unRoomName=()=>{},generation=0;
+ let current=null,selected='',requestedRoom='',utab='board',activeRooms=new Map(),roster=[],unRefs=()=>{},unMembers=()=>{},unOwnRoom=()=>{},unRoomName=()=>{},generation=0;
  const streams=new Map(),roomUnread=createRoomUnread();
  const updateRoomAlerts=()=>renderRoomUnread(document,activeRooms.keys(),selected,roomUnread);
  let roomMap, pinLayer, ghost, draftPoint=null,fitOnLoad=false;
@@ -422,10 +423,10 @@ async function start() {
  });
  $('logout').onclick=()=>run(null,()=>A.signOut(auth));
  function session(user){
-  clearRoomNick();clearRoomRename();
+  clearRoomNick();clearRoomRename();clearContactPanel();
   ratingUI.room(null,null);
   retention.setRoom('',null);
-  generation++;unRefs();unMembers();streams.forEach(x=>x.stop());streams.clear();roomUnread.clear();
+  generation++;unRefs();unMembers();unOwnRoom();unOwnRoom=()=>{};streams.forEach(x=>x.stop());streams.clear();roomUnread.clear();
   activeRooms.clear();selected='';requestedRoom=/^[a-zA-Z0-9]{20}$/.test(directRoom??'')?directRoom:'';roster=[];current=user?.emailVerified?user:null;
   $('rooms').replaceChildren();$('room').hidden=true;$('admin-link').hidden=true;
   if(inline){
@@ -494,8 +495,8 @@ async function start() {
   updateRoomAlerts();
  }
  function selectRoom(id){
-  clearRoomNick();clearRoomRename();
-  unMembers();editing=null;focusedMission='';if(id!==selected){window.roomMapHost?.closeRoomEditor();$('room-invite-result')?.replaceChildren();}selected=id;roomUnread.read(id);roster=[];resetTask();drawRooms();$('room').hidden=!id;
+  clearRoomNick();clearRoomRename();clearContactPanel();
+  unMembers();unOwnRoom();unOwnRoom=()=>{};editing=null;focusedMission='';if(id!==selected){window.roomMapHost?.closeRoomEditor();$('room-invite-result')?.replaceChildren();}selected=id;roomUnread.read(id);roster=[];resetTask();drawRooms();$('room').hidden=!id;
   if(inline){
    setInlineRoom(!!id);
    if(id)manageRooms(false);
@@ -504,12 +505,22 @@ async function start() {
   ratingUI.room(activeRooms.get(id)??null,current?.uid);
   if(!id)return;
   rememberBoard(current.uid,id);
+  const roomAccessEpoch=generation,roomAccessUid=current.uid;
+  unOwnRoom=F.onSnapshot(ownRoom(roomAccessUid,id),{includeMetadataChanges:true},snapshot=>{
+   if(generation!==roomAccessEpoch||selected!==id||snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites||snapshot.exists())return;
+   activeRooms.delete(id);streams.get(id)?.stop?.();streams.delete(id);roomUnread.drop(id);
+   if(inline)rememberBoard(roomAccessUid,'local');
+   selectRoom(inline?'':activeRooms.keys().next().value??'');message('Комната больше недоступна.');
+  },()=>{});
   utab='board';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===utab)));
   setupMap();fitOnLoad=!inline;
   if(roomMap){roomMap.invalidateSize({pan:false});if(!inline)roomMap.setView(mapStart,14);}
   else if(!inline)$('map-tip').textContent='Карта не загрузилась. Кнопка «+ Поручение» работает без неё.';
 
   const room=activeRooms.get(id);
+  const contactUser=current;
+  contactPanel.hidden=false;
+  contactPanel.ontoggle=()=>{if(contactPanel.open&&selected===id&&current?.uid===contactUser.uid)void showContactPanel(id,contactUser);};
   $('room-name').textContent=room.name;trackRoomName(room);$('invite').hidden=$('revoke').hidden=$('invite-hint').hidden=room.owner!==current.uid;
   renderTasks();
   unMembers=F.onSnapshot(members(id),s=>{
@@ -741,6 +752,37 @@ async function start() {
  function changeTask(r,id,done){
   return run(null,()=>updateTask(r,id,done,current?.uid));
  }
+ const contactPanel=$('room-contact-panel'),contactButton=$('room-contact-action'),contactStatus=$('room-contact-status');
+ let contactEpoch=0;
+ function clearContactPanel(){
+  contactEpoch++;contactPanel.ontoggle=null;contactPanel.hidden=true;contactPanel.open=false;contactButton.disabled=true;
+  contactStatus.textContent='';contactButton.onclick=null;
+ }
+ async function showContactPanel(room,user){
+  if(!user?.uid||!contactPanel)return;
+  const epoch=++contactEpoch;
+  const active=()=>epoch===contactEpoch&&selected===room&&current?.uid===user.uid;
+  contactPanel.hidden=false;contactButton.disabled=true;contactStatus.textContent='Проверяю настройку…';
+  try{
+   const result=await F.getDocFromServer(memberContact(F,db,room,user.uid));
+   if(!active())return;
+   const shared=result.exists();
+   contactStatus.textContent=shared?'Адрес доступен администратору комнаты.':'Адрес не передан.';
+   contactButton.textContent=shared?'Отозвать доступ к почте':'Разрешить показывать почту';
+   contactButton.onclick=async()=>{
+    if(!active())return;
+    contactButton.disabled=true;
+    try{await setMemberContact(F,db,room,user,!shared);if(active())void showContactPanel(room,user);}
+    catch{if(active()){contactStatus.textContent='Не удалось сохранить настройку. Попробуй ещё раз.';contactButton.disabled=false;}}
+   };
+   contactButton.disabled=false;
+  }catch{if(active())contactStatus.textContent='Настройка недоступна без подключения.';}
+ }
+ async function shareOnEntry(form,room,user){
+  if(!form.elements.shareEmail?.checked)return true;
+  try{await setMemberContact(F,db,room,user,true);if(contactPanel.open&&current?.uid===user.uid&&selected===room)void showContactPanel(room,user);return true;}
+  catch{return false;}
+ }
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
  $('create').onsubmit=e=>run(e,async()=>{
   const f=e.target.elements,name=f.room.value.trim(),nick=f.nick.value.trim();if(!name||!nick)throw publicError('Введи название и ник.');
@@ -752,11 +794,11 @@ async function start() {
  $('join').onsubmit=e=>run(e,async()=>{
   const f=e.target.elements,match=inviteFrom(f.code.value),nick=f.nick.value.trim();
   if(!match||!nick)throw publicError('Нужны действительная ссылка-приглашение и ник.');
-  const [,r,i]=match,u=current.uid;
+  const [,r,i]=match,account=current,u=account.uid;
   if(activeRooms.has(r)){clearInvite();e.target.reset();selectRoom(r);return;}
   const batch=F.writeBatch(db);
   batch.set(F.doc(members(r),u),{nick,joinedAt:now()});batch.set(ownRoom(u,r),{joinedAt:now(),proof:i});
-  requestedRoom=r;try{await batch.commit()}catch(error){requestedRoom='';throw error;}clearInvite();e.target.reset();message('Ты в комнате.');
+  requestedRoom=r;try{await batch.commit()}catch(error){requestedRoom='';if(error.code==='permission-denied')throw publicError('Не получилось вступить. Проверь приглашение или попроси владельца новую ссылку.');throw error;}clearInvite();const contactOk=await shareOnEntry(e.target,r,account);e.target.reset();message(contactOk?'Ты в комнате.':'Ты в комнате. Адрес не передан: можно повторить в настройках комнаты.');
  });
  $('invite').onclick=()=>run(null,async()=>{
   const r=selected,control=$('invite'),box=$('room-invite-result');
@@ -764,7 +806,7 @@ async function start() {
   control.disabled=true;box.hidden=true;message('Создаю приглашение…');
   try{
    const i=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
-   await F.setDoc(F.doc(invites(r),i),{expiry:F.Timestamp.fromMillis(Date.now()+7*864e5)});
+   await F.setDoc(F.doc(invites(r),i),{expiry:F.Timestamp.fromMillis(Date.now()+7*864e5),createdAt:now()});
    if(selected!==r)return;
    displayInvite(box,invitationUrl(r+'.'+i));message('Приглашение готово.');
   }finally{control.disabled=false;}

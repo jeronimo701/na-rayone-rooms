@@ -49,3 +49,6 @@ label{display:grid;gap:4px;margin:10px 0;font-size:.9rem}input,select,textarea{w
 }
 .room-pin-new{width:34px;height:34px;background:#52223c;border:2px solid #fff0b0;box-shadow:0 0 0 2px #22162d,0 0 18px #ffd076a8;display:grid;place-items:center}
 .room-pin-new span{display:block;transform:rotate(45deg);color:#fff094;font:900 27px/1 system-ui,sans-serif;text-shadow:0 1px 2px #3c281e;margin-top:-1px}
+
+.admin-contact-address{overflow-wrap:anywhere;min-width:0}
+.admin-kick-member{border-color:#ed728b;color:#ffc4ce}
