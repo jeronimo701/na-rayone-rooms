@@ -38,11 +38,16 @@ dialog.nr-rating-dialog{width:min(440px,calc(100vw - 22px));max-height:calc(100d
 :root[data-theme=terminal] .nr-rating-insignia>[data-insignia=terminal]{display:block}
 :root[data-theme=vice] .nr-rating-insignia{--rating-icon:#ff82e5}
 :root[data-theme=zelda] .nr-rating-insignia{--rating-icon:#f6cb73}
-/* A narrow outline keeps the original shapes legible on a busy map without a black tile. */
-.nr-rating-button .nr-rating-insignia>[data-insignia=zelda] .nr-rating-icon-outline{stroke:#171510;stroke-width:3.85}
+/* Soft shadow stays behind the original glyph without thickening the strokes. */
+.nr-rating-button .nr-rating-insignia>svg{overflow:visible;filter:drop-shadow(0 1px 1.65px var(--nr-leader-shadow,#171510c4))}
+.nr-rating-button .nr-rating-insignia>[data-insignia=vice]{--nr-leader-shadow:#241430d0}
+.nr-rating-button .nr-rating-insignia>[data-insignia=courier]{--nr-leader-shadow:#203432c9}
+.nr-rating-button .nr-rating-insignia>[data-insignia=metro]{--nr-leader-shadow:#243747c4}
+.nr-rating-button .nr-rating-insignia>[data-insignia=terminal]{--nr-leader-shadow:#101e14d6}
+.nr-rating-button .nr-rating-icon-outline{display:none}
 :root:not([data-theme]) .nr-rating-button .nr-rating-insignia,:root[data-theme=vi] .nr-rating-button .nr-rating-insignia{--rating-icon:#ff96c6}
 .nr-rating-button .nr-rating-insignia>[data-insignia=vi] path{stroke-width:2}
-.nr-rating-button .nr-rating-insignia>[data-insignia=vi] .nr-rating-icon-outline{stroke:#291025;stroke-width:3.9}
+.nr-rating-button .nr-rating-insignia>[data-insignia=vi]{--nr-leader-shadow:#291025d0}
 :root[data-theme=courier] .nr-rating-insignia{--rating-icon:#f1ab66}
 :root[data-theme=metro] .nr-rating-insignia{--rating-icon:#81d1f6}
 :root[data-theme=terminal] .nr-rating-insignia{--rating-icon:#a4f6a0}
