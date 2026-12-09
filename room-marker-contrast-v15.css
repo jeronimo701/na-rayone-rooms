@@ -51,13 +51,14 @@
 .edge-mission.room-edge-alert .edge-symbol svg{width:15px;height:22px}
 .edge-mission.room-edge-alert::after{background:var(--quest-available-rim)}
 
-/* A selected mission is fixed to the viewport; only draft previews follow a pin. */
+/* On phones the selected card stays docked; on desktop it opens beside its pin. */
 .fixed-mission-preview{
  position:absolute;z-index:650;right:16px;bottom:29px;
  max-width:calc(100% - 74px);max-height:calc(100% - 115px);
  overflow:auto;overscroll-behavior:contain;box-shadow:0 9px 24px #100f2775;
  border-radius:12px;pointer-events:auto;touch-action:pan-y;
 }
+.fixed-mission-preview.is-pin-anchored{right:auto;bottom:auto;width:max-content;max-width:var(--quest-card-fit,calc(100% - 24px));max-height:min(var(--quest-card-height,100%),calc(100% - 24px))}
 .world .fixed-mission-preview .quest-preview{
  position:relative;max-width:100%;min-width:0;box-shadow:none;
 }

@@ -431,11 +431,12 @@ async function styleMap(t){
   });
  }catch{unavailable()}
 }
+let fixedMissionPreview,fixedMissionDismiss,fixedMissionPin,fixedMissionObserver;
 if(map){
  map.attributionControl.setPrefix(false);
  L.control.zoom({position:"bottomleft",zoomInTitle:"Приблизить",zoomOutTitle:"Отдалить"}).addTo(map);
  map.on("click",e=>useMapPoint(e.latlng));
- map.on("move zoom resize",()=>{queueEdges();positionPreview()});
+ map.on("move zoom resize",()=>{queueEdges();positionPreview();positionMissionPreview()});
  styleMap(theme);
 }else{$("map-error").hidden=false}
 function fit(){if(!map)return;const points=rows.filter(x=>x.point).map(x=>x.point);if(points.length===1)map.setView(points[0],15);else if(points.length)map.fitBounds(points,{padding:[48,48],maxZoom:16});else map.setView(CENTER,homeZoom())}
@@ -540,9 +541,47 @@ function positionPreview(){
  const el=tip.getElement();if(el)el.classList.remove("leaflet-tooltip-left","leaflet-tooltip-right","leaflet-tooltip-top","leaflet-tooltip-bottom");
  Object.assign(tip.options,next);tip.update();
 }
-let fixedMissionPreview,fixedMissionDismiss;
+function positionMissionPreview(){
+ const dock=fixedMissionPreview;
+ if(!dock?.isConnected||!fixedMissionPin||!map)return;
+ const desktop=!matchMedia("(max-width:760px)").matches&&!document.body.classList.contains("android-shell");
+ dock.classList.toggle("is-pin-anchored",desktop);
+ if(!desktop){for(const property of ["left","top","--quest-card-fit","--quest-card-height"])dock.style.removeProperty(property);return}
+ const el=fixedMissionPin.getElement();if(!el)return;
+ const bounds=map.getContainer().getBoundingClientRect(),size=map.getSize(),p=el.getBoundingClientRect();
+ const pad=12,gap=11,clamp=(n,max)=>Math.max(pad,Math.min(max-pad,n));
+ const midX=(p.left+p.right)/2-bounds.left,midY=(p.top+p.bottom)/2-bounds.top;
+ const l=p.left-bounds.left,r=p.right-bounds.left,t=p.top-bounds.top,b=p.bottom-bounds.top;
+ const sideWidth=Math.floor(Math.max(l,size.x-r)-gap-pad);
+ const fit=sideWidth>=220?sideWidth:size.x-pad*2;
+ dock.style.setProperty("--quest-card-fit",Math.max(0,fit)+"px");
+ if(sideWidth<220)dock.style.setProperty("--quest-card-height",Math.max(64,Math.floor(Math.max(t,size.y-b)-gap-pad))+"px");
+ else dock.style.removeProperty("--quest-card-height");
+ const w=dock.offsetWidth,h=dock.offsetHeight;if(!w||!h)return;
+ const obstacles=[{left:l,right:r,top:t,bottom:b}];
+ const leaders=$("nr-room-leaders");
+ if(leaders?.getClientRects().length){
+  const a=leaders.getBoundingClientRect();
+  obstacles.push({left:a.left-bounds.left-6,right:a.right-bounds.left+6,top:a.top-bounds.top-6,bottom:a.bottom-bounds.top+6});
+ }
+ const candidates=[[r+gap,midY-h/2],[l-gap-w,midY-h/2],[midX-w/2,t-gap-h],[midX-w/2,b+gap]];
+ let best;
+ for(const [x,y] of candidates){
+  const left=clamp(x,size.x-w),top=clamp(y,size.y-h);
+  const overlap=obstacles.reduce((n,a)=>n+
+   Math.max(0,Math.min(left+w,a.right)-Math.max(left,a.left))*
+   Math.max(0,Math.min(top+h,a.bottom)-Math.max(top,a.top)),0);
+  const score=(overlap?1e6+overlap:0)+Math.hypot(left-x,top-y);
+  if(!best||score<best.score)best={left,top,score};
+ }
+ dock.style.left=Math.round(best.left)+"px";
+ dock.style.top=Math.round(best.top)+"px";
+}
 function retireMissionPreview(dock){
- if(fixedMissionPreview===dock){fixedMissionPreview=null;fixedMissionDismiss=null}
+ if(fixedMissionPreview===dock){
+  fixedMissionPreview=null;fixedMissionDismiss=null;fixedMissionPin=null;
+  fixedMissionObserver?.disconnect();fixedMissionObserver=null;
+ }
  if(!dock.isConnected||dock.classList.contains("is-closing"))return;
  if(matchMedia("(prefers-reduced-motion: reduce)").matches){dock.remove();return}
  dock.classList.add("is-closing");
@@ -591,8 +630,13 @@ function showPreview(pin,r,actions=null,close=null){
   dock.append(box);
   L.DomEvent.disableClickPropagation(dock);L.DomEvent.disableScrollPropagation(dock);
   if(fixedMissionPreview)retireMissionPreview(fixedMissionPreview);
-  fixedMissionPreview=dock;fixedMissionDismiss=dismiss;
+  fixedMissionPreview=dock;fixedMissionDismiss=dismiss;fixedMissionPin=pin;
   $("map").append(dock);
+  positionMissionPreview();
+  if(typeof ResizeObserver==="function"){
+   fixedMissionObserver=new ResizeObserver(positionMissionPreview);
+   fixedMissionObserver.observe(dock);
+  }
   pin.once("remove",()=>retireMissionPreview(dock));
   return;
  }
