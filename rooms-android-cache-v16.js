@@ -1,3 +1,5 @@
+import {createRoomRatingUI} from './room-rating-ui.js?v=27';
+import {prepareRatingWrite} from './room-rating.js?v=27';
 import {createRoomRetention} from './room-retention.js?v=20';
 import {displayInvite,invitationUrl} from './invite-link.js?v=8';
 import {firebaseConfig} from './firebase-config.js?v=2';
@@ -139,6 +141,7 @@ async function start() {
  const auth=A.getAuth(app), db=F.getFirestore(app);
  if(dev){A.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});F.connectFirestoreEmulator(db,'127.0.0.1',8080);}
  const rooms=F.collection(db,'rooms');
+ const ratingUI=createRoomRatingUI({F,db});
  const ownRoom=(u,r)=>F.doc(db,'users',u,'roomRefs',r);
  const memberships=u=>F.collection(db,'users',u,'roomRefs');
  const roomDoc=r=>F.doc(rooms,r);
@@ -394,6 +397,7 @@ async function start() {
   sendNativeV3({type:'session',nonce,uid:u.uid,refreshToken:u.refreshToken});
  });
  function session(user){
+  ratingUI.room(null,null);
   retention.setRoom('',null);
   const previousUid=current?.uid;
   generation++;unRefs();unMembers();streams.forEach(x=>x.stop?.());streams.clear();
@@ -510,6 +514,7 @@ async function start() {
    if(id)manageRooms(false);
   }else manageRooms(!id);
   retention.setRoom(id,current?.uid);
+  ratingUI.room(activeRooms.get(id)??null,current?.uid);
   if(!id)return;
   rememberBoard(current.uid,id);
   utab='board';document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===utab)));
@@ -527,6 +532,7 @@ async function start() {
   renderRoster();
  }
  function renderRoster(){
+  ratingUI.roster(roster);
   const selectList=[$('task').elements.assignee,...(inline?[$('mission-form').elements.roomAssignee]:[])];
   for(const select of selectList){
    const old=select.value;select.replaceChildren(new Option('Общая миссия',''));
@@ -632,8 +638,12 @@ async function start() {
   return F.runTransaction(db,async tx=>{
    const ref=F.doc(tasks(r),id),t=(await tx.get(ref)).data();
    if(!t||t.status!==(done?'assigned':'open'))throw publicError(done?'Поручение уже изменили.':'Эту миссию уже взяли или удалили.');
+   const rating=done?await prepareRatingWrite({F,db,tx,r,id,mission:t,uid}):null;
    if(done)await releaseSlot(tx,r,t,id);
    tx.update(ref,done?{status:'done',completedAt:now()}:{status:'assigned',assignee:uid});
+   if(rating){
+    tx.set(rating.award,rating.a);tx.set(rating.score,rating.s);
+   }
   });
  }
  function changeTask(r,id,done){

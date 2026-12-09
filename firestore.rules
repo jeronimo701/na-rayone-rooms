@@ -15,6 +15,28 @@ service cloud.firestore {
   function quota(r,u){return /databases/$(database)/documents/rooms/$(r)/missionQuotas/$(u);}
   function taskPath(r,t){return /databases/$(database)/documents/rooms/$(r)/tasks/$(t);}
   function sweepPath(r,u){return /databases/$(database)/documents/rooms/$(r)/retentionSweeps/$(u);}
+  function ratingPath(r){return /databases/$(database)/documents/rooms/$(r)/settings/rating;}
+  function scorePath(r,u){return /databases/$(database)/documents/rooms/$(r)/ratingScores/$(u);}
+  function awardPath(r,t){return /databases/$(database)/documents/rooms/$(r)/ratingAwards/$(t);}
+  function ratingEnabled(r){return exists(ratingPath(r)) && get(ratingPath(r)).data.enabled==true;}
+  function ratingPoints(d){
+   let hearts=d.get('reward',0);
+   return hearts==1 ? 1 : hearts==2 ? 3 : hearts==3 ? 5 : 0;
+  }
+  function awardEligible(d,u){
+   return d.status=='assigned' && d.assignee==u && d.author!=u && ratingPoints(d)>0;
+  }
+  function ratingTransition(r,t,u,d){
+   let after=getAfter(taskPath(r,t)).data;
+   return awardEligible(d,u) && after.status=='done' && after.completedAt==request.time
+     && after.diff(d).affectedKeys().hasOnly(['status','completedAt']);
+  }
+  function scoreGrows(r,u,after,t,points){
+   let prior=exists(scorePath(r,u)) ? get(scorePath(r,u)).data : {'points': 0, 'completed': 0};
+   return fields(after,['points','completed','lastTask'])
+    && after.lastTask==t && after.points is int && after.completed is int
+    && after.points==prior.points+points && after.completed==prior.completed+1;
+  }
   function expiredCompletion(d){
    return d.status=='done' && d.get('completedAt',null) is timestamp
     && request.time >= d.completedAt + duration.value(3,'d');
@@ -88,6 +110,36 @@ service cloud.firestore {
      && fields(request.resource.data,['limit']) && request.resource.data.limit is int
      && request.resource.data.limit>=1 && request.resource.data.limit<=100;
    }
+   // Opt-in room setting; separate from platform moderation settings.
+   match /settings/rating {
+    allow get: if member(r);
+    allow create,update: if owner(r) && fields(request.resource.data,['enabled'])
+     && request.resource.data.enabled is bool;
+   }
+   match /ratingScores/{u} {
+    allow read: if member(r) && ratingEnabled(r);
+    function validScore(){
+     let after=request.resource.data;
+     let t=after.lastTask;
+     let award=getAfter(awardPath(r,t)).data;
+     return t is string && t.matches('^[A-Za-z0-9]{20}$') && !exists(awardPath(r,t))
+      && award.uid==u && award.at==request.time && scoreGrows(r,u,after,t,award.points);
+    }
+    allow create,update: if member(r) && me()==u && ratingEnabled(r) && validScore();
+   }
+   // The proof survives mission retention, preventing awards for a reused ID.
+   match /ratingAwards/{t} {
+    allow get: if member(r) && ratingEnabled(r);
+    function validAward(){
+     let a=request.resource.data;
+     let mission=get(taskPath(r,t)).data;
+     return t.matches('^[A-Za-z0-9]{20}$') && fields(a,['uid','points','at'])
+      && a.uid==me() && a.at==request.time && a.points==ratingPoints(mission)
+      && ratingTransition(r,t,a.uid,mission)
+      && scoreGrows(r,a.uid,getAfter(scorePath(r,a.uid)).data,t,a.points);
+    }
+    allow create: if member(r) && ratingEnabled(r) && validAward();
+   }
    match /mutes/{u} {
     allow get: if admin() || (member(r) && me()==u);
     allow list: if admin();
@@ -142,12 +194,19 @@ service cloud.firestore {
     function canTake(){return resource.data.assignee=='' && resource.data.status=='open'
      && request.resource.data.assignee==me() && request.resource.data.status=='assigned'
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignee','status']);}
+    function ratedCompletion(){
+     let old=resource.data;
+     return !awardEligible(old,me()) || !ratingEnabled(r) || exists(awardPath(r,t))
+      || (getAfter(awardPath(r,t)).data.uid==me()
+       && getAfter(awardPath(r,t)).data.at==request.time);
+    }
     function canComplete(){return resource.data.assignee==me() && resource.data.status=='assigned'
      && request.resource.data.status=='done'
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','completedAt'])
      && !('completedAt' in resource.data)
      && (!('completedAt' in request.resource.data) || request.resource.data.completedAt==request.time)
-     && (!resource.data.get('tracked',false) || moveCount(r,resource.data.author,t,-1));}
+     && (!resource.data.get('tracked',false) || moveCount(r,resource.data.author,t,-1))
+     && ratedCompletion();}
     allow read: if member(r);
     allow create: if member(r)
      && !exists(mute(r,me())) && request.resource.data.tracked==true

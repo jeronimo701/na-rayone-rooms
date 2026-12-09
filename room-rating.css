@@ -1,0 +1,25 @@
+.nr-rating-button[hidden],.nr-rating-settings[hidden]{display:none!important}
+.nr-rating-button{min-height:44px;font-weight:700;color:var(--ink);border-color:var(--edge)}
+#nr-room-leaders-board{margin-block:8px;color:var(--ink);border-color:var(--pink)}
+#nr-room-leaders-menu{width:100%;margin-block-start:5px}
+.world>#nr-room-leaders:not([data-hud-key]){position:absolute;z-index:660;right:12px;bottom:40px;padding-inline:14px;background:color-mix(in srgb,var(--control) 82%,transparent);backdrop-filter:blur(8px)}
+body.android-shell #nr-room-leaders-board{display:none!important}
+.nr-rating-settings{margin-block-start:12px;padding:8px 10px;border:1px solid var(--edge);border-radius:8px}
+.nr-rating-settings summary{font-weight:750;cursor:pointer}
+.nr-rating-settings .ui-hint{margin-block:7px;line-height:1.45}
+.nr-rating-settings .nr-rating-toggle{display:flex;align-items:center;gap:4px;min-height:44px;font-weight:750;margin:0}
+.nr-rating-toggle input{width:20px;height:20px;accent-color:var(--pink)}
+dialog.nr-rating-dialog{width:min(440px,calc(100vw - 22px));max-height:calc(100dvh - 24px);padding:17px;border-radius:var(--rating-radius,14px);border-color:var(--edge)}
+:root[data-theme=zelda] .nr-rating-dialog,:root[data-theme=terminal] .nr-rating-dialog{--rating-radius:5px}
+.nr-rating-dialog h2{color:var(--ink);font-size:clamp(20px,5.5vw,29px);line-height:1.2}
+.nr-rating-sub,.nr-rating-status,.nr-rating-person small{color:var(--muted)}
+.nr-rating-sub,.nr-rating-status{font-size:.89rem;overflow-wrap:anywhere;margin-block:7px}
+.nr-rating-status:empty{display:none}
+.nr-rating-list{list-style:none;padding:0;display:grid;gap:6px;margin-block:12px}
+.nr-rating-list:empty{display:none}
+.nr-rating-row{display:grid;grid-template-columns:30px minmax(0,1fr) max-content;gap:8px;align-items:center;padding:8px;border:1px solid var(--edge);border-radius:var(--rating-radius,10px);background:var(--field)}
+.nr-rating-row[data-self]{border-color:var(--pink)}
+.nr-rating-rank{min-width:0;text-align:center;color:var(--sun);font-weight:800;font-variant-numeric:tabular-nums}
+.nr-rating-person{display:grid;gap:2px;overflow-wrap:anywhere}
+.nr-rating-points{color:var(--ink);font-variant-numeric:tabular-nums;padding-inline-end:2px}
+.nr-rating-close{min-height:44px;color:var(--ink)}
