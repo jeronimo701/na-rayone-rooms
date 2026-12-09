@@ -287,7 +287,11 @@ function drawEdges(){
     if(!target)return;
     if(target.draft){travelTo(target.point);queueEdges()}
     else if(target.room)window.roomMapActions?.locate(target.id);
-    else activate(target,false,true);
+    else {
+     // Edge arrows navigate only. The actual pin is what opens the mission.
+     if(focus){focus=null;render()}
+     travelTo(target.point);queueEdges();
+    }
    };
    $("edge-missions").append(b);state={b,symbol,count,kind:null,target:r};edgeNodes.set(k,state);
   }

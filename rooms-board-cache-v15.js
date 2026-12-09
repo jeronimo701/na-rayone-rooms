@@ -11,6 +11,7 @@ const task=r=>{
  if(!id(r?.id)||!r.author||!uid(r.author)||!['open','assigned','done'].includes(r.status))return null;
  const t={id:r.id,title:str(r.title,60),note:str(r.note,200),author:r.author,assignee:valueOr(r.assignee,uid),
   status:r.status,place:str(r.place,70),kind:str(r.kind,24),reward:Number.isFinite(r.reward)?r.reward:0,tracked:r.tracked===true};
+ if(r.status==='assigned'&&r.claimedFromBoard===true)t.claimedFromBoard=true;
  if(Array.isArray(r.point)&&r.point.length===2&&r.point.every(Number.isFinite)
     &&Math.abs(r.point[0])<=85&&Math.abs(r.point[1])<=180)t.point=r.point;
  const deadline=r.deadline;

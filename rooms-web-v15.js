@@ -130,6 +130,7 @@ async function start() {
  const retention=createRoomRetention(F,db,tasks);
  const invites=r=>F.collection(roomDoc(r),'invites');
  const now=F.serverTimestamp;
+ const canReturn=(t,uid)=>!!uid&&t?.status==='assigned'&&t.assignee===uid&&t.claimedFromBoard===true;
  const quota=(r,u)=>F.doc(roomDoc(r),'missionQuotas',u);
  const policy=r=>F.doc(roomDoc(r),'settings','missions');
  const mute=(r,u)=>F.doc(roomDoc(r),'mutes',u);
@@ -152,6 +153,8 @@ async function start() {
  function deleteTask(r,id){
   return F.runTransaction(db,async tx=>{
    const ref=F.doc(tasks(r),id),t=(await tx.get(ref)).data();if(!t)return;
+   if(t.author!==current?.uid&&activeRooms.get(r)?.owner!==current?.uid)
+    throw publicError('Удалить миссию может её автор или владелец комнаты.');
    await releaseSlot(tx,r,t,id);tx.delete(ref);
   });
  }
@@ -191,8 +194,8 @@ async function start() {
     if(!selected||!roomMap)return;
     const t=streams.get(selected)?.rows.find(row=>row.id===id);
     if(!t||!goodPoint(t.point)||!(t.status==='open'||t.status==='assigned'&&(t.assignee===current?.uid||t.author===current?.uid)||t.status==='done'&&utab==='done'))return;
-    see(id);focusedMission=id;
-    switchTab(t.status==='done'?'done':t.status==='open'?'board':'mine');
+    // Reaching the location does not select or mark the mission read.
+    if(focusedMission){focusedMission='';renderTasks();}
     window.roomMapHost?.travelRoom(t.point);
    },
    fit:()=>{if(selected){fitOnLoad=true;renderTasks();}}
@@ -536,12 +539,30 @@ async function start() {
     ops.className='card-ops';
     if(t.author===current.uid){
      ops.append(button('Править',()=>{editing=t;window.roomMapHost?.openRoomEditor(null,{...t,sender:roomSender(t.author)});}));
+    }
+    if(t.author===current.uid||activeRooms.get(id)?.owner===current.uid){
      const del=button('Удалить',()=>window.roomMapHost?.deleteRoomTask(t.title,()=>deleteTask(id,t.id)));
      del.classList.add('remove-mission');ops.append(del);
     }
    }else{card.append(h,info,p);if(goodPoint(t.point))ops.append(button('Показать на карте',show));}
    if(t.status==='open'){const accept=button(inline?'Принять':'Взять',()=>changeTask(id,t.id,false));if(inline)accept.classList.add('accent');ops.append(accept);}
    if(t.status==='assigned'&&t.assignee===current.uid)ops.append(button('Готово',()=>changeTask(id,t.id,true)));
+   if(canReturn(t,current.uid))ops.append(button('Вернуть на общую доску',async e=>{
+    const b=e.currentTarget,uid=current.uid;
+    b.disabled=true;
+    try{await run(null,async()=>{
+     if(selected!==id||current?.uid!==uid)throw publicError('Сначала выбери комнату.');
+     await F.runTransaction(db,async tx=>{
+      const ref=F.doc(tasks(id),t.id),mission=(await tx.get(ref)).data();
+      if(selected!==id||current?.uid!==uid||!canReturn(mission,uid))
+       throw publicError('Миссия уже изменилась и больше не может быть возвращена.');
+      tx.update(ref,{status:'open',assignee:'',claimedFromBoard:F.deleteField()});
+     });
+     if(selected!==id||current?.uid!==uid)return;
+     message('Миссия снова на общей доске.');
+     window.roomMapHost?.announceRoom('Миссия снова на общей доске');
+    });}finally{b.disabled=false;}
+   }));
    if(ops.children.length)card.append(ops);
    div.append(card);
   }
@@ -554,7 +575,7 @@ async function start() {
    if(!t||t.status!==(done?'assigned':'open'))throw publicError(done?'Поручение уже изменили.':'Эту миссию уже взяли или удалили.');
    const rating=done?await prepareRatingWrite({F,db,tx,r,id,mission:t,uid}):null;
    if(done)await releaseSlot(tx,r,t,id);
-   tx.update(ref,done?{status:'done',completedAt:now()}:{status:'assigned',assignee:uid});
+   tx.update(ref,done?{status:'done',completedAt:now()}:{status:'assigned',assignee:uid,claimedFromBoard:true});
    if(rating){
     tx.set(rating.award,rating.a);tx.set(rating.score,rating.s);
    }

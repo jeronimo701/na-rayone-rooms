@@ -165,7 +165,7 @@ service cloud.firestore {
    }
    // An automatic delete must atomically write this members-only proof.
    // Its own rule enforces the server clock even when the caller is the author
-   // (authors retain their existing ability to delete a mission manually).
+   // (authors and room owners can also delete a mission manually).
    match /retentionSweeps/{u} {
     function validSweep(){
      let d=request.resource.data;
@@ -182,8 +182,9 @@ service cloud.firestore {
      p[0]>=-85 && p[0]<=85 && p[1]>=-180 && p[1]<=180;}
     function taskFields(d){
      return d.keys().hasAll(['title','note','author','assignee','status','createdAt'])
-      && d.keys().hasOnly(['title','note','author','assignee','status','createdAt','point','kind','reward','deadline','place','tracked','completedAt'])
+      && d.keys().hasOnly(['title','note','author','assignee','status','createdAt','point','kind','reward','deadline','place','tracked','completedAt','claimedFromBoard'])
       && (!('tracked' in d) || d.tracked==true)
+      && (!('claimedFromBoard' in d) || (d.claimedFromBoard==true && d.status in ['assigned','done']))
       && (!('completedAt' in d) || (d.status=='done' && d.completedAt is timestamp))
       && (!d.keys().hasAny(['point']) || pointOK(d.point))
       && (!('kind' in d) || d.kind in ['coffee','shop','pickup','other','gift','food','home','date'])
@@ -193,7 +194,16 @@ service cloud.firestore {
     }
     function canTake(){return resource.data.assignee=='' && resource.data.status=='open'
      && request.resource.data.assignee==me() && request.resource.data.status=='assigned'
-     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignee','status']);}
+     && !('claimedFromBoard' in resource.data)
+     && request.resource.data.get('claimedFromBoard',true)==true
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignee','status','claimedFromBoard']);}
+    function canReturn(){
+     return resource.data.status=='assigned' && resource.data.assignee==me()
+      && resource.data.get('claimedFromBoard',false)==true
+      && request.resource.data.status=='open' && request.resource.data.assignee==''
+      && !('claimedFromBoard' in request.resource.data)
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignee','status','claimedFromBoard']);
+    }
     function ratedCompletion(){
      let old=resource.data;
      return !awardEligible(old,me()) || !ratingEnabled(r) || exists(awardPath(r,t))
@@ -212,6 +222,7 @@ service cloud.firestore {
      && !exists(mute(r,me())) && request.resource.data.tracked==true
      && quotaCount(r,me())<limit(r) && moveCount(r,me(),t,1)
      && taskFields(request.resource.data)
+     && !('claimedFromBoard' in request.resource.data)
      && str(request.resource.data.title,90) && request.resource.data.note is string && request.resource.data.note.size()<=600
      && request.resource.data.author==me() && request.resource.data.createdAt==request.time
      && ((request.resource.data.assignee=='' && request.resource.data.status=='open') ||
@@ -223,14 +234,14 @@ service cloud.firestore {
       && d.diff(resource.data).affectedKeys().hasOnly(['title','note','point','kind','reward','deadline','place'])
       && str(d.title,90) && d.note is string && d.note.size()<=600;
     }
-    allow update: if member(r) && (canTake() || canComplete() || canEditDetails());
+    allow update: if member(r) && (canTake() || canReturn() || canComplete() || canEditDetails());
     function swept(){
      let proof=getAfter(sweepPath(r,me())).data;
      return expiredCompletion(resource.data) && proof.task==t && proof.at==request.time;
     }
     allow delete: if member(r) && (
-     (resource.data.author==me()
-      && (!resource.data.get('tracked',false) || resource.data.status=='done' || moveCount(r,me(),t,-1)))
+     ((resource.data.author==me() || owner(r))
+      && (!resource.data.get('tracked',false) || resource.data.status=='done' || moveCount(r,resource.data.author,t,-1)))
      || swept());
    }
   }
