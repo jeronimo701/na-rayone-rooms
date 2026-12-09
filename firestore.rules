@@ -6,6 +6,8 @@ service cloud.firestore {
   function room(r){return /databases/$(database)/documents/rooms/$(r);}
   function memberPath(r,u){return /databases/$(database)/documents/rooms/$(r)/members/$(u);}
   function userRoom(u,r){return /databases/$(database)/documents/users/$(u)/roomRefs/$(r);}
+  function contactPath(r,u){return /databases/$(database)/documents/rooms/$(r)/memberContacts/$(u);}
+  function removalPath(r,u){return /databases/$(database)/documents/rooms/$(r)/removals/$(u);}
   function invitePath(r,i){return /databases/$(database)/documents/rooms/$(r)/invites/$(i);}
   function admin(){return person() && get(/databases/$(database)/documents/platformAdmins/$(me())).data.active == true;}
   function control(r){return /databases/$(database)/documents/roomControls/$(r);}
@@ -61,10 +63,25 @@ service cloud.firestore {
    return person() && exists(memberPath(r,me())) && !exists(control(r)) && !exists(ban(r,me()));
   }
   function owner(r){return member(r) && get(room(r)).data.owner == me();}
+  function roomAdmin(r){return admin() && owner(r);}
+  function canKick(r,u){
+   return roomAdmin(r) && u!=me() && exists(memberPath(r,u));
+  }
+  function kickBatch(r,u){
+   return canKick(r,u)
+    && !existsAfter(memberPath(r,u)) && !existsAfter(userRoom(u,r)) && !existsAfter(contactPath(r,u))
+    && getAfter(removalPath(r,u)).data.at==request.time;
+  }
+  function recentInvite(r,u,i){
+   let inv=get(invitePath(r,i)).data;
+   return inv.expiry>request.time
+    && (!exists(removalPath(r,u)) || inv.get('createdAt',timestamp.date(1970,1,1))>get(removalPath(r,u)).data.at);
+  }
   function str(s,n){return s is string && s.size() > 0 && s.size() <= n;}
   function fields(d,k){return d.keys().hasOnly(k) && d.keys().hasAll(k);}
   match /users/{user}/roomRefs/{r} {
-   allow read, delete: if person() && user==me();
+   allow read: if person() && user==me();
+   allow delete: if (person() && user==me()) || kickBatch(r,user);
    allow create, update: if person() && user==me()
     && fields(request.resource.data,['joinedAt','proof']) && request.resource.data.joinedAt==request.time
     && request.resource.data.proof is string && request.resource.data.proof.size()<=48
@@ -99,11 +116,22 @@ service cloud.firestore {
      && getAfter(userRoom(u,r)).data.joinedAt==request.time
      && ((proof()=='' && getAfter(room(r)).data.owner==me())
       || (proof() is string && proof().matches('^[0-9a-f]{48}$')
-       && get(invitePath(r,proof())).data.expiry > request.time));
+       && recentInvite(r,u,proof())));
     allow update: if member(r) && u==me()
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nick'])
      && str(request.resource.data.nick,30) && request.resource.data.nick.matches('.*[^\\s].*');
-    allow delete: if member(r) && get(room(r)).data.owner!=u && me()==u;
+    allow delete: if (member(r) && get(room(r)).data.owner!=u && me()==u) || kickBatch(r,u);
+   }
+   match /memberContacts/{u} {
+    allow get: if (member(r) && u==me()) || (roomAdmin(r) && exists(memberPath(r,u)));
+    allow create,update: if member(r) && u==me()
+     && fields(request.resource.data,['email']) && str(request.resource.data.email,320)
+     && request.resource.data.email==request.auth.token.email;
+    allow delete: if (person() && u==me()) || kickBatch(r,u);
+   }
+   match /removals/{u} {
+    allow create,update: if kickBatch(r,u) && fields(request.resource.data,['at'])
+     && request.resource.data.at==request.time;
    }
    match /blocks/{u} {
     allow read: if admin();
@@ -115,7 +143,8 @@ service cloud.firestore {
    match /invites/{i} {
     allow get,list: if owner(r) || admin();
     allow create: if owner(r) && i.matches('^[0-9a-f]{48}$')
-     && fields(request.resource.data,['expiry']) && request.resource.data.expiry is timestamp
+     && (fields(request.resource.data,['expiry']) || (fields(request.resource.data,['expiry','createdAt'])
+       && request.resource.data.createdAt==request.time)) && request.resource.data.expiry is timestamp
      && request.resource.data.expiry>request.time
      && request.resource.data.expiry<request.time+duration.value(8,'d');
     allow delete: if owner(r) || admin();
