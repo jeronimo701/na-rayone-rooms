@@ -296,6 +296,7 @@ function drawEdges(){
    $("edge-missions").append(b);state={b,symbol,count,kind:null,target:r};edgeNodes.set(k,state);
   }
   state.target=r;
+  state.b.classList.toggle("mission-pin-done",!r.draft&&(r.room?r.status==="done":done.has(r.id)));
   if(state.kind!==r.kind||state.alert!==!!r.edgeAlert){
    state.b.classList.toggle("room-edge-alert",!!r.edgeAlert);
    if(r.edgeAlert)state.symbol.innerHTML=availableMark;
@@ -472,11 +473,12 @@ $("nr-itinerary-toggle")?.addEventListener("click",event=>{
  if(document.body.classList.contains("room-active"))window.dispatchEvent(new Event("room-theme-change"));else drawMap();
 });
 function pinIcon(r,cls){
+ const complete=cls!=="drafting"&&(r.room?r.status==="done":done.has(r.id));
  const reward=rewardOf(r.reward);
  const createdAt=!isShared&&cls!=="drafting"?personalCreated(r.createdAt):0;
- const badge=createdAt&&Date.now()-createdAt<PERSONAL_NEW_MS?'<b class="personal-mission-new" data-new-until="'+(createdAt+PERSONAL_NEW_MS)+'" aria-label="Новая миссия">NEW</b>':'';
+ const badge=!complete&&createdAt&&Date.now()-createdAt<PERSONAL_NEW_MS?'<b class="personal-mission-new" data-new-until="'+(createdAt+PERSONAL_NEW_MS)+'" aria-label="Новая миссия">NEW</b>':'';
  const markup='<span class="map-medallion"><svg class="mission-orbit" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="27" pathLength="100"/></svg><span class="pin '+cls+'" style="--pin:'+C[r.kind][2]+'">'+glyph(r.kind)+'</span>'+(reward?'<b class="pin-heart" aria-hidden="true">'+heartGlyph+'</b>':'')+badge+stopBadge(r.id)+'</span>';
- return L.divIcon({className:"mission-pin"+(cls==="drafting"?" pending-pin":""),html:markup,iconSize:[42,48],iconAnchor:[21,43],tooltipAnchor:[0,-20]});
+ return L.divIcon({className:"mission-pin"+(cls==="drafting"?" pending-pin":"")+(complete?" mission-pin-done":""),html:markup,iconSize:[42,48],iconAnchor:[21,43],tooltipAnchor:[0,-20]});
 }
 function avatarContents(el,r){
  if(!r.room&&!isShared&&avatarUrl){const img=make("img");img.alt="";img.src=avatarUrl;el.append(img);return;}
@@ -975,7 +977,7 @@ window.roomMapHost={
  details(t){return {clock:deadlineBadge(t,"clock"),due:deadlineBadge(t,"due"),reward:rewardOf(t.reward)?hearts(t.reward):null};},
  closeRoomEditor(){if($("editor").open&&$("editor").classList.contains("room-editor"))$("editor").close();},
  pinFor(task,_unread,focused){
-  if(task.status!=="open")return pinIcon({id:task.id,kind:roomKind(task),reward:task.reward},focused?"focused":"");
+  if(task.status!=="open")return pinIcon({id:task.id,kind:roomKind(task),reward:task.reward,status:task.status,room:true},focused?"focused":"");
   const markup='<span class="map-medallion available-mission-medallion"><span class="available-mission-pin">'+availableMark+'</span>'+(rewardOf(task.reward)?'<b class="pin-heart" aria-hidden="true">'+heartGlyph+'</b>':'')+stopBadge(task.id)+'</span>';
   return L.divIcon({className:"mission-pin room-mission-open"+(focused?" room-mission-focused":""),html:markup,iconSize:[48,48],iconAnchor:[24,43],tooltipAnchor:[0,-21]});
  },
