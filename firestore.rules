@@ -97,6 +97,9 @@ service cloud.firestore {
      && ((proof()=='' && getAfter(room(r)).data.owner==me())
       || (proof() is string && proof().matches('^[0-9a-f]{48}$')
        && get(invitePath(r,proof())).data.expiry > request.time));
+    allow update: if member(r) && u==me()
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nick'])
+     && str(request.resource.data.nick,30) && request.resource.data.nick.matches('.*[^\\s].*');
     allow delete: if member(r) && get(room(r)).data.owner!=u && me()==u;
    }
    match /blocks/{u} {
