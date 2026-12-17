@@ -1,4 +1,12 @@
+![На районе · комнаты](docs/banner.svg)
+
 # На районе
+
+[**Скачать последнюю версию**](https://github.com/jeronimo701/na-rayone-rooms/releases/latest) · [Все выпуски](https://github.com/jeronimo701/na-rayone-rooms/releases)
+
+[![Добавить в Obtainium](docs/add-to-obtainium.svg)](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fadd%2Fhttps%3A%2F%2Fgithub.com%2Fjeronimo701%2Fna-rayone-rooms)
+
+Для автоматических обновлений установите [Obtainium](https://github.com/ImranR98/Obtainium/releases/latest), затем нажмите кнопку выше и подтвердите добавление приложения.
 
 **[Открыть карту в браузере](https://jeronimo701.github.io/na-rayone-rooms/rooms.html)** · **[Скачать APK для Android](https://github.com/jeronimo701/na-rayone-rooms/releases/latest)** · **[Все приложения](https://jeronimo701.github.io/)**
 
